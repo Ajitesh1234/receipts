@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol
 
 ALLOWED_GITHUB_READ_TOOLS = frozenset({"GITHUB_LIST_REPOSITORY_ISSUES"})
+ALLOWED_GMAIL_READ_TOOLS = frozenset({"GMAIL_FETCH_EMAILS"})
+ALLOWED_READ_TOOLS = ALLOWED_GITHUB_READ_TOOLS | ALLOWED_GMAIL_READ_TOOLS
 
 
 class ReadOnlyToolError(PermissionError):
@@ -27,10 +29,10 @@ class ToolClient(Protocol):
 
 def enforce_read_only_tool(tool_slug: str) -> None:
     """Raise ReadOnlyToolError before any call if tool_slug is not allowlisted."""
-    if not isinstance(tool_slug, str) or tool_slug not in ALLOWED_GITHUB_READ_TOOLS:
+    if not isinstance(tool_slug, str) or tool_slug not in ALLOWED_READ_TOOLS:
         raise ReadOnlyToolError(
             f"Refusing non-allowlisted tool {tool_slug!r}; "
-            f"allowed tools: {sorted(ALLOWED_GITHUB_READ_TOOLS)}"
+            f"allowed tools: {sorted(ALLOWED_READ_TOOLS)}"
         )
 
 

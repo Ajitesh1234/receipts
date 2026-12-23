@@ -7,7 +7,8 @@
   - Read-only client and tool allowlist, `GitHubSnapshotSource`, failure handling, offline tests, `python -m receipts live-github`.
   - Fixed: the SDK refuses `version="latest"`, so the client now resolves a concrete version first. A UTF-8 BOM in `.env` is now accepted.
 - **Live check (23 Dec):** `live-github` returned `verified` after a new issue was created by hand, and `contradicted` when none was created.
-- **Next:** Gmail read-only source.
+- **Gmail source:** `receipts/gmail_source.py` and `live-gmail`, tested offline only. The real response shape of `GMAIL_FETCH_EMAILS` is unverified.
+- **Next:** run `live-gmail` against the bot account.
 
 ## Composio SDK Reference (Milestone 2)
 - **Package & Version:** `composio` (`0.37.0` latest stable on PyPI; legacy `composio-core` deprecated).
