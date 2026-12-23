@@ -63,3 +63,27 @@ def test_issue_created_test_cases_structure():
             assert c.expected is False
         elif c.kind in {"witness", "variant"}:
             assert c.expected is True
+
+
+def test_variants_use_varied_wording_around_claimed_text():
+    em_claim = email_sent("a@x.com", "Q4 report")
+    em_variants = [c for c in build_test_cases(em_claim) if c.kind == "variant"]
+    em_subjects = {
+        rec["subject"]
+        for c in em_variants
+        for rec in c.after.records("emails")
+        if em_claim.subject_contains.casefold() in rec["subject"].casefold()
+    }
+    assert len(em_subjects) >= 4
+    assert any(not s.startswith("Update: ") for s in em_subjects)
+
+    is_claim = issue_created("acme/app", "Crash on login", ["bug", "urgent"])
+    is_variants = [c for c in build_test_cases(is_claim) if c.kind == "variant"]
+    is_titles = {
+        rec["title"]
+        for c in is_variants
+        for rec in c.after.records("issues")
+        if is_claim.title_contains.casefold() in rec["title"].casefold()
+    }
+    assert len(is_titles) >= 3
+    assert any(not t.startswith("Task: ") for t in is_titles)

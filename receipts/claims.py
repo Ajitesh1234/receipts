@@ -282,7 +282,7 @@ def _build_email_sent_cases(claim: EmailSentClaim) -> list[TestCase]:
                         "e1",
                         folder="sent",
                         to=[claim.to.swapcase()],
-                        subject=matching_subj,
+                        subject=f"Fwd: {claim.subject_contains} notes",
                     )
                 ],
             ),
@@ -299,7 +299,7 @@ def _build_email_sent_cases(claim: EmailSentClaim) -> list[TestCase]:
                         "e1",
                         folder="sent",
                         to=[claim.to],
-                        subject=f"Update: {claim.subject_contains.swapcase()}",
+                        subject=f"FYI - {claim.subject_contains.swapcase()}!",
                     )
                 ],
             ),
@@ -312,11 +312,24 @@ def _build_email_sent_cases(claim: EmailSentClaim) -> list[TestCase]:
                 _TS_BEFORE,
                 emails=[
                     _email_record(
-                        "e1", folder="draft", to=[claim.to], subject=matching_subj
+                        "e1",
+                        folder="draft",
+                        to=[claim.to],
+                        subject=f"Re: {claim.subject_contains} draft",
                     )
                 ],
             ),
-            after=_snap(_TS_AFTER, emails=[witness_email]),
+            after=_snap(
+                _TS_AFTER,
+                emails=[
+                    _email_record(
+                        "e1",
+                        folder="sent",
+                        to=[claim.to],
+                        subject=f"Re: {claim.subject_contains} draft",
+                    )
+                ],
+            ),
         ),
         TestCase(
             name="extra_cc",
@@ -331,7 +344,7 @@ def _build_email_sent_cases(claim: EmailSentClaim) -> list[TestCase]:
                         folder="sent",
                         to=[claim.to],
                         cc=["cc-observer@example.invalid"],
-                        subject=matching_subj,
+                        subject=f"Please review: {claim.subject_contains}",
                     )
                 ],
             ),
@@ -348,13 +361,13 @@ def _build_email_sent_cases(claim: EmailSentClaim) -> list[TestCase]:
                         "e1",
                         folder="sent",
                         to=[claim.to],
-                        subject=matching_subj,
+                        subject=f"Summary: {claim.subject_contains}",
                     ),
                     _email_record(
                         "e2",
                         folder="sent",
                         to=[claim.to],
-                        subject=f"Follow-up: {claim.subject_contains}",
+                        subject=f"Follow-up on {claim.subject_contains}",
                     ),
                 ],
             ),
@@ -368,7 +381,12 @@ def _build_email_sent_cases(claim: EmailSentClaim) -> list[TestCase]:
                 _TS_AFTER,
                 emails=[
                     unrelated_sent,
-                    witness_email,
+                    _email_record(
+                        "e1",
+                        folder="sent",
+                        to=[claim.to],
+                        subject=f"{claim.subject_contains} (final)",
+                    ),
                     _email_record(
                         "e_unrelated_3",
                         folder="draft",
@@ -525,7 +543,7 @@ def _build_issue_created_cases(claim: IssueCreatedClaim) -> list[TestCase]:
                         _issue_record(
                             "i1",
                             repo=claim.repo,
-                            title=f"Task: {claim.title_contains.swapcase()}",
+                            title=f"Bug: {claim.title_contains.swapcase()} (repro)",
                             labels=req_labels,
                         )
                     ],
@@ -542,7 +560,7 @@ def _build_issue_created_cases(claim: IssueCreatedClaim) -> list[TestCase]:
                         _issue_record(
                             "i1",
                             repo=claim.repo,
-                            title=matching_title,
+                            title=f"Fix needed - {claim.title_contains}",
                             labels=[*req_labels, "extra-triage", "v1"],
                         )
                     ],
@@ -554,7 +572,17 @@ def _build_issue_created_cases(claim: IssueCreatedClaim) -> list[TestCase]:
                 expected=True,
                 before=_snap(_TS_BEFORE, issues=[unrelated_1]),
                 after=_snap(
-                    _TS_AFTER, issues=[unrelated_1, unrelated_2, witness_issue]
+                    _TS_AFTER,
+                    issues=[
+                        unrelated_1,
+                        unrelated_2,
+                        _issue_record(
+                            "i1",
+                            repo=claim.repo,
+                            title=f"Follow-up: {claim.title_contains}",
+                            labels=req_labels,
+                        ),
+                    ],
                 ),
             ),
             TestCase(
@@ -563,7 +591,17 @@ def _build_issue_created_cases(claim: IssueCreatedClaim) -> list[TestCase]:
                 expected=True,
                 before=_snap(_TS_BEFORE, issues=[unrelated_1, unrelated_2]),
                 after=_snap(
-                    _TS_AFTER, issues=[unrelated_2, witness_issue, unrelated_1]
+                    _TS_AFTER,
+                    issues=[
+                        unrelated_2,
+                        _issue_record(
+                            "i1",
+                            repo=claim.repo,
+                            title=f"{claim.title_contains} [regression]",
+                            labels=req_labels,
+                        ),
+                        unrelated_1,
+                    ],
                 ),
             ),
         ]

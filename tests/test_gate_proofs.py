@@ -59,6 +59,39 @@ def test_issue_created_became_true_check_is_rejected_on_old_issue_edited():
     assert "old_issue_edited_to_match" in res.failed_cases
 
 
+def test_hardcoded_witness_wording_is_rejected():
+    em_claim = email_sent("a@x.com", "Q4 report")
+    hardcoded_em = {
+        "op": "exists",
+        "collection": "emails",
+        "scope": "became_true",
+        "where": [
+            {"field": "folder", "is": "eq", "value": "sent"},
+            {"field": "to", "is": "contains_ci", "value": "a@x.com"},
+            {"field": "subject", "is": "contains_ci", "value": "Update: Q4 report"},
+        ],
+    }
+    em_res = gate(hardcoded_em, em_claim)
+    assert em_res.admitted is False
+    assert len(em_res.failed_cases) >= 3
+
+    is_claim = issue_created("acme/app", "Crash on login", ["bug", "urgent"])
+    hardcoded_is = {
+        "op": "exists",
+        "collection": "issues",
+        "scope": "new",
+        "where": [
+            {"field": "repo", "is": "eq", "value": "acme/app"},
+            {"field": "title", "is": "contains_ci", "value": "Task: Crash on login"},
+            {"field": "labels", "is": "contains", "value": "bug"},
+            {"field": "labels", "is": "contains", "value": "urgent"},
+        ],
+    }
+    is_res = gate(hardcoded_is, is_claim)
+    assert is_res.admitted is False
+    assert len(is_res.failed_cases) >= 3
+
+
 @pytest.mark.parametrize(
     ("bad_name", "expected_failed_cases"),
     [
