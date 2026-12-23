@@ -9,6 +9,7 @@ from receipts.claims import (
     email_sent,
     issue_created,
 )
+from receipts.gate import GateResult, gate
 from receipts.interpreter import CheckError, CheckResult, evaluate, evaluate_check
 from receipts.snapshot import COLLECTION_FIELDS, EMAIL_FOLDERS, Snapshot
 
@@ -19,6 +20,7 @@ __all__ = [
     "Claim",
     "EMAIL_FOLDERS",
     "EmailSentClaim",
+    "GateResult",
     "IssueCreatedClaim",
     "Snapshot",
     "TestCase",
@@ -26,5 +28,6 @@ __all__ = [
     "email_sent",
     "evaluate",
     "evaluate_check",
+    "gate",
     "issue_created",
 ]
