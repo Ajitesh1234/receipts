@@ -14,7 +14,9 @@ Milestone 1 implements the deterministic check-testing engine (no network, no AP
 Passing the gate does not prove a check is correct. The gate only rejects checks that fail the current witness, mutant, and variant test cases; untested edge cases or subtle semantic bugs can still slip through.
 
 ## Live checks
-`live-github` and `live-gmail` take a snapshot, wait while you act, take another and print a receipt. They only read, and need `COMPOSIO_API_KEY` and `COMPOSIO_USER_ID` in `.env`. Use test accounts.
+`live` checks several claims across both apps in one run; `live-github` and `live-gmail` check one. Each takes a snapshot, wait while you act, take another and print a receipt. They only read, and need `COMPOSIO_API_KEY` and `COMPOSIO_USER_ID` in `.env`. Use test accounts.
+
+A record supports at most one claim: two claimed emails with one match give `cannot_tell`.
 
 What `verified` does not mean:
 - It does not prove the agent caused the change, only that a matching record appeared between the two snapshots.

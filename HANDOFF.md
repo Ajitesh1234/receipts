@@ -8,7 +8,9 @@
   - Fixed: the SDK refuses `version="latest"`, so the client now resolves a concrete version first. A UTF-8 BOM in `.env` is now accepted.
 - **Live check (23 Dec):** `live-github` returned `verified` after a new issue was created by hand, and `contradicted` when none was created.
 - **Gmail source:** `receipts/gmail_source.py` and `live-gmail`, tested offline only. The real response shape of `GMAIL_FETCH_EMAILS` is unverified.
-- **Next:** run `live-gmail` against the bot account.
+- **Live check (24 Dec):** `live-gmail` returned `contradicted` for a saved draft and `verified` after sending it.
+- **Several claims:** `receipts/multi.py` and `live`, tested offline only.
+- **Next:** run `live`, then the Nemotron claim compiler and check writer once Token Factory works.
 
 ## Composio SDK Reference (Milestone 2)
 - **Package & Version:** `composio` (`0.37.0` latest stable on PyPI; legacy `composio-core` deprecated).

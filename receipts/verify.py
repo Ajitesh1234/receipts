@@ -14,7 +14,7 @@ from receipts.snapshot import Snapshot
 Verdict = Literal["verified", "contradicted", "cannot_tell"]
 
 
-def _claim_collection(claim: Claim) -> str | None:
+def claim_collection(claim: Claim) -> str | None:
     if isinstance(claim, EmailSentClaim):
         return "emails"
     if isinstance(claim, IssueCreatedClaim):
@@ -35,7 +35,7 @@ def build_receipt(
     check: Any,
     before: Snapshot | None,
     after: Snapshot | None,
-    tool_log: Sequence[dict[str, Any]] = (),
+    tool_log: Sequence[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Verify a claim against (before, after) snapshots and return a receipt dict."""
     snapshot_hashes = {
@@ -69,7 +69,7 @@ def build_receipt(
             "warnings": [],
         }
 
-    claim_col = _claim_collection(claim)
+    claim_col = claim_collection(claim)
     if claim_col is not None and (
         not before.has_collection(claim_col) or not after.has_collection(claim_col)
     ):
@@ -183,7 +183,7 @@ def verify(
     check: Any,
     before: Snapshot | None,
     after: Snapshot | None,
-    tool_log: Sequence[dict[str, Any]] = (),
+    tool_log: Sequence[dict[str, Any]] | None = None,
 ) -> str:
     """Verify a claim and return the receipt serialized as JSON."""
     receipt = build_receipt(claim, check, before, after, tool_log)

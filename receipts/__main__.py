@@ -6,6 +6,7 @@ import argparse
 import sys
 
 from receipts.demo import run_demo
+from receipts.live import run_live
 from receipts.live_github import run_live_github
 from receipts.live_gmail import run_live_gmail
 
@@ -27,6 +28,16 @@ def main(argv: list[str] | None = None) -> int:
     mail.add_argument("--to", required=True, help="Recipient address")
     mail.add_argument("--subject", required=True, help="Text the subject contains")
 
+    both = subparsers.add_parser("live", help="Check several claims in one run")
+    both.add_argument(
+        "--email", nargs=2, action="append", default=[], metavar=("TO", "SUBJECT"),
+        help="Claimed sent email (repeatable)",
+    )
+    both.add_argument(
+        "--issue", action="append", default=[], metavar="TITLE",
+        help="Claimed new issue (repeatable)",
+    )
+
     args = parser.parse_args(argv)
     if args.command == "demo":
         print(run_demo(), end="")
@@ -35,6 +46,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_live_github(args.title, args.label)
     if args.command == "live-gmail":
         return run_live_gmail(args.to, args.subject)
+    if args.command == "live":
+        return run_live(args.email, args.issue)
     return 1
 
 
