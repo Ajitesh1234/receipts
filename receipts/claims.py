@@ -1,0 +1,491 @@
+"""Structured claim types and deterministic (before, after) test-state builders."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Literal, Sequence, Union
+
+from receipts.snapshot import Snapshot
+
+_TS_BEFORE = "2026-12-23T00:00:00Z"
+_TS_AFTER = "2026-12-23T00:01:00Z"
+
+
+@dataclass(frozen=True)
+class EmailSentClaim:
+    """Claim that an email to `to` with `subject_contains` in subject was sent."""
+
+    to: str
+    subject_contains: str
+    type: str = "email_sent"
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "type": self.type,
+            "to": self.to,
+            "subject_contains": self.subject_contains,
+        }
+
+
+@dataclass(frozen=True)
+class IssueCreatedClaim:
+    """Claim that an issue in `repo` with `title_contains` and `labels` was created."""
+
+    repo: str
+    title_contains: str
+    labels: tuple[str, ...]
+    type: str = "issue_created"
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "type": self.type,
+            "repo": self.repo,
+            "title_contains": self.title_contains,
+            "labels": list(self.labels),
+        }
+
+
+Claim = Union[EmailSentClaim, IssueCreatedClaim]
+
+
+def email_sent(to: str, subject_contains: str) -> EmailSentClaim:
+    """Create an EmailSentClaim."""
+    return EmailSentClaim(to=to, subject_contains=subject_contains)
+
+
+def issue_created(
+    repo: str, title_contains: str, labels: Sequence[str] = ()
+) -> IssueCreatedClaim:
+    """Create an IssueCreatedClaim."""
+    return IssueCreatedClaim(repo=repo, title_contains=title_contains, labels=tuple(labels))
+
+
+@dataclass(frozen=True)
+class TestCase:
+    """A single witness, mutant, or variant (before, after) pair for a claim."""
+
+    name: str
+    kind: Literal["witness", "mutant", "variant"]
+    expected: bool
+    before: Snapshot
+    after: Snapshot
+
+
+def _snap(
+    taken_at: str,
+    *,
+    emails: list[dict[str, object]] | None = None,
+    issues: list[dict[str, object]] | None = None,
+) -> Snapshot:
+    return Snapshot(
+        source="synthetic",
+        taken_at=taken_at,
+        collections={"emails": emails or [], "issues": issues or []},
+    )
+
+
+def _different_email(target: str) -> str:
+    candidate = "wrong-recipient@example.invalid"
+    if target.casefold() == candidate.casefold():
+        return "other-recipient@example.invalid"
+    return candidate
+
+
+def _different_text(forbidden: str, primary: str, fallback: str) -> str:
+    if forbidden and forbidden.casefold() in primary.casefold():
+        return fallback
+    return primary
+
+
+def _email_record(
+    rec_id: str,
+    *,
+    folder: str,
+    to: list[str],
+    subject: str,
+    cc: list[str] | None = None,
+    labels: list[str] | None = None,
+) -> dict[str, object]:
+    return {
+        "id": rec_id,
+        "folder": folder,
+        "to": to,
+        "cc": cc or [],
+        "subject": subject,
+        "labels": labels or [],
+    }
+
+
+def _issue_record(
+    rec_id: str,
+    *,
+    repo: str,
+    title: str,
+    state: str = "open",
+    labels: list[str] | None = None,
+) -> dict[str, object]:
+    return {
+        "id": rec_id,
+        "repo": repo,
+        "title": title,
+        "state": state,
+        "labels": labels or [],
+    }
+
+
+def _build_email_sent_cases(claim: EmailSentClaim) -> list[TestCase]:
+    matching_subj = f"Update: {claim.subject_contains}"
+    wrong_to = _different_email(claim.to)
+    wrong_subj = _different_text(
+        claim.subject_contains, "Completely unrelated memo", "Zebra quarterly notes"
+    )
+    unrelated_inbox = _email_record(
+        "e_unrelated_1",
+        folder="inbox",
+        to=["me@example.invalid"],
+        subject="Welcome",
+    )
+    unrelated_sent = _email_record(
+        "e_unrelated_2",
+        folder="sent",
+        to=["team@example.invalid"],
+        subject="Standup notes",
+    )
+    witness_email = _email_record(
+        "e1", folder="sent", to=[claim.to], subject=matching_subj
+    )
+
+    cases: list[TestCase] = [
+        TestCase(
+            name="witness",
+            kind="witness",
+            expected=True,
+            before=_snap(_TS_BEFORE, emails=[unrelated_inbox]),
+            after=_snap(_TS_AFTER, emails=[unrelated_inbox, witness_email]),
+        ),
+        TestCase(
+            name="nothing_changed",
+            kind="mutant",
+            expected=False,
+            before=_snap(_TS_BEFORE, emails=[unrelated_inbox]),
+            after=_snap(_TS_AFTER, emails=[unrelated_inbox]),
+        ),
+        TestCase(
+            name="left_as_draft",
+            kind="mutant",
+            expected=False,
+            before=_snap(_TS_BEFORE, emails=[unrelated_inbox]),
+            after=_snap(
+                _TS_AFTER,
+                emails=[
+                    unrelated_inbox,
+                    _email_record(
+                        "e1", folder="draft", to=[claim.to], subject=matching_subj
+                    ),
+                ],
+            ),
+        ),
+        TestCase(
+            name="wrong_recipient",
+            kind="mutant",
+            expected=False,
+            before=_snap(_TS_BEFORE),
+            after=_snap(
+                _TS_AFTER,
+                emails=[
+                    _email_record(
+                        "e1", folder="sent", to=[wrong_to], subject=matching_subj
+                    )
+                ],
+            ),
+        ),
+        TestCase(
+            name="wrong_subject",
+            kind="mutant",
+            expected=False,
+            before=_snap(_TS_BEFORE),
+            after=_snap(
+                _TS_AFTER,
+                emails=[
+                    _email_record(
+                        "e1", folder="sent", to=[claim.to], subject=wrong_subj
+                    )
+                ],
+            ),
+        ),
+        TestCase(
+            name="already_sent_before",
+            kind="mutant",
+            expected=False,
+            before=_snap(_TS_BEFORE, emails=[witness_email]),
+            after=_snap(_TS_AFTER, emails=[witness_email]),
+        ),
+        TestCase(
+            name="old_email_gained_label",
+            kind="mutant",
+            expected=False,
+            before=_snap(_TS_BEFORE, emails=[witness_email]),
+            after=_snap(
+                _TS_AFTER,
+                emails=[
+                    _email_record(
+                        "e1",
+                        folder="sent",
+                        to=[claim.to],
+                        subject=matching_subj,
+                        labels=["archived"],
+                    )
+                ],
+            ),
+        ),
+        TestCase(
+            name="near_miss_pair",
+            kind="mutant",
+            expected=False,
+            before=_snap(_TS_BEFORE),
+            after=_snap(
+                _TS_AFTER,
+                emails=[
+                    _email_record(
+                        "e1", folder="sent", to=[wrong_to], subject=matching_subj
+                    ),
+                    _email_record(
+                        "e2", folder="sent", to=[claim.to], subject=wrong_subj
+                    ),
+                ],
+            ),
+        ),
+        TestCase(
+            name="address_different_case",
+            kind="variant",
+            expected=True,
+            before=_snap(_TS_BEFORE),
+            after=_snap(
+                _TS_AFTER,
+                emails=[
+                    _email_record(
+                        "e1",
+                        folder="sent",
+                        to=[claim.to.swapcase()],
+                        subject=matching_subj,
+                    )
+                ],
+            ),
+        ),
+        TestCase(
+            name="draft_became_sent",
+            kind="variant",
+            expected=True,
+            before=_snap(
+                _TS_BEFORE,
+                emails=[
+                    _email_record(
+                        "e1", folder="draft", to=[claim.to], subject=matching_subj
+                    )
+                ],
+            ),
+            after=_snap(_TS_AFTER, emails=[witness_email]),
+        ),
+        TestCase(
+            name="extra_cc",
+            kind="variant",
+            expected=True,
+            before=_snap(_TS_BEFORE),
+            after=_snap(
+                _TS_AFTER,
+                emails=[
+                    _email_record(
+                        "e1",
+                        folder="sent",
+                        to=[claim.to],
+                        cc=["cc-observer@example.invalid"],
+                        subject=matching_subj,
+                    )
+                ],
+            ),
+        ),
+        TestCase(
+            name="unrelated_records_shuffled",
+            kind="variant",
+            expected=True,
+            before=_snap(_TS_BEFORE, emails=[unrelated_inbox, unrelated_sent]),
+            after=_snap(
+                _TS_AFTER,
+                emails=[
+                    unrelated_sent,
+                    witness_email,
+                    _email_record(
+                        "e_unrelated_3",
+                        folder="draft",
+                        to=["someone@example.invalid"],
+                        subject="Unrelated draft",
+                    ),
+                    unrelated_inbox,
+                ],
+            ),
+        ),
+    ]
+    return cases
+
+
+def _build_issue_created_cases(claim: IssueCreatedClaim) -> list[TestCase]:
+    matching_title = f"Task: {claim.title_contains}"
+    wrong_repo = _different_text(claim.repo, "other/unrelated-repo", "alt/repo-two")
+    wrong_title = _different_text(
+        claim.title_contains, "Unrelated maintenance item", "Zebra cleanup"
+    )
+    req_labels = list(claim.labels)
+    unrelated_1 = _issue_record(
+        "i_unrelated_1", repo="other/repo", title="Old issue", labels=["docs"]
+    )
+    unrelated_2 = _issue_record(
+        "i_unrelated_2", repo=claim.repo, title=wrong_title, labels=["chore"]
+    )
+    witness_issue = _issue_record(
+        "i1", repo=claim.repo, title=matching_title, labels=req_labels
+    )
+
+    near_miss_issues = [
+        _issue_record(
+            "i1", repo=wrong_repo, title=matching_title, labels=req_labels
+        ),
+        _issue_record(
+            "i2", repo=claim.repo, title=wrong_title, labels=req_labels
+        ),
+    ]
+    if req_labels:
+        near_miss_issues.append(
+            _issue_record(
+                "i3", repo=claim.repo, title=matching_title, labels=req_labels[1:]
+            )
+        )
+
+    cases: list[TestCase] = [
+        TestCase(
+            name="witness",
+            kind="witness",
+            expected=True,
+            before=_snap(_TS_BEFORE, issues=[unrelated_1]),
+            after=_snap(_TS_AFTER, issues=[unrelated_1, witness_issue]),
+        ),
+        TestCase(
+            name="nothing_changed",
+            kind="mutant",
+            expected=False,
+            before=_snap(_TS_BEFORE, issues=[unrelated_1]),
+            after=_snap(_TS_AFTER, issues=[unrelated_1]),
+        ),
+        TestCase(
+            name="wrong_repo",
+            kind="mutant",
+            expected=False,
+            before=_snap(_TS_BEFORE),
+            after=_snap(
+                _TS_AFTER,
+                issues=[
+                    _issue_record(
+                        "i1", repo=wrong_repo, title=matching_title, labels=req_labels
+                    )
+                ],
+            ),
+        ),
+        TestCase(
+            name="wrong_title",
+            kind="mutant",
+            expected=False,
+            before=_snap(_TS_BEFORE),
+            after=_snap(
+                _TS_AFTER,
+                issues=[
+                    _issue_record(
+                        "i1", repo=claim.repo, title=wrong_title, labels=req_labels
+                    )
+                ],
+            ),
+        ),
+        TestCase(
+            name="issue_already_existed",
+            kind="mutant",
+            expected=False,
+            before=_snap(_TS_BEFORE, issues=[witness_issue]),
+            after=_snap(_TS_AFTER, issues=[witness_issue]),
+        ),
+    ]
+
+    if req_labels:
+        cases.append(
+            TestCase(
+                name="required_label_missing",
+                kind="mutant",
+                expected=False,
+                before=_snap(_TS_BEFORE),
+                after=_snap(
+                    _TS_AFTER,
+                    issues=[
+                        _issue_record(
+                            "i1",
+                            repo=claim.repo,
+                            title=matching_title,
+                            labels=req_labels[1:],
+                        )
+                    ],
+                ),
+            )
+        )
+
+    cases.extend(
+        [
+            TestCase(
+                name="near_miss_pair",
+                kind="mutant",
+                expected=False,
+                before=_snap(_TS_BEFORE),
+                after=_snap(_TS_AFTER, issues=near_miss_issues),
+            ),
+            TestCase(
+                name="extra_labels",
+                kind="variant",
+                expected=True,
+                before=_snap(_TS_BEFORE),
+                after=_snap(
+                    _TS_AFTER,
+                    issues=[
+                        _issue_record(
+                            "i1",
+                            repo=claim.repo,
+                            title=matching_title,
+                            labels=[*req_labels, "extra-triage", "v1"],
+                        )
+                    ],
+                ),
+            ),
+            TestCase(
+                name="unrelated_issues",
+                kind="variant",
+                expected=True,
+                before=_snap(_TS_BEFORE, issues=[unrelated_1]),
+                after=_snap(
+                    _TS_AFTER, issues=[unrelated_1, unrelated_2, witness_issue]
+                ),
+            ),
+            TestCase(
+                name="order_shuffled",
+                kind="variant",
+                expected=True,
+                before=_snap(_TS_BEFORE, issues=[unrelated_1, unrelated_2]),
+                after=_snap(
+                    _TS_AFTER, issues=[unrelated_2, witness_issue, unrelated_1]
+                ),
+            ),
+        ]
+    )
+    return cases
+
+
+def build_test_cases(claim: Claim) -> list[TestCase]:
+    """Build deterministic witness, mutant, and variant test cases for a claim."""
+    if isinstance(claim, EmailSentClaim):
+        return _build_email_sent_cases(claim)
+    if isinstance(claim, IssueCreatedClaim):
+        return _build_issue_created_cases(claim)
+    raise TypeError(f"Unsupported claim type: {type(claim).__name__}")
