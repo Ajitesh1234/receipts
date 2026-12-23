@@ -4,8 +4,9 @@
 - **Completed (Milestone 1 — Check-Testing Engine + Follow-up Fixes 1–7):**
   - Steps 0–6 and follow-up Fixes 1–7 complete; 50 baseline tests pass.
 - **In Progress (Milestone 2 — Real GitHub Issues via Composio):**
-  - Step 1: Added optional `live = ["composio>=0.37.0"]` in `pyproject.toml`; implemented `receipts/composio_client.py` (`ToolClient`, `FakeToolClient`, `ComposioToolClient`, `ALLOWED_GITHUB_READ_TOOLS`, `enforce_read_only_tool`, `load_composio_config`, `redact_secret`).
-- **Next:** Step 2 (`GitHubSnapshotSource` with pagination, PR exclusion, stable id, and label extraction).
+  - Step 1: Added optional `live = ["composio>=0.37.0"]` in `pyproject.toml`; implemented `receipts/composio_client.py`.
+  - Step 2: Implemented `GitHubSnapshotSource` (`receipts/github_source.py`) enforcing single-repo lock (`ajiteshbot/receipts-testbed`), pagination (`state="all"`, `sort="created"`, `direction="asc"`, `per_page=100`, `max_pages=20`), PR exclusion, stable `id=str(item["id"])`, and label-name extraction.
+- **Next:** Step 3 (record failure reasons in `Snapshot.errors` and propagate them into `verify()` receipts when `"issues"` is omitted).
 
 ## Composio SDK Reference (Milestone 2)
 - **Package & Version:** `composio` (`0.37.0` latest stable on PyPI; legacy `composio-core` deprecated).
