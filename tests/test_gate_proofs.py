@@ -83,6 +83,7 @@ def test_issue_created_became_true_check_is_rejected_on_old_issue_edited():
                 "subject_different_case",
                 "draft_became_sent",
                 "extra_cc",
+                "two_matching_emails_sent",
                 "unrelated_records_shuffled",
             },
         ),

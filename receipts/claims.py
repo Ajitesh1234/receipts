@@ -337,6 +337,29 @@ def _build_email_sent_cases(claim: EmailSentClaim) -> list[TestCase]:
             ),
         ),
         TestCase(
+            name="two_matching_emails_sent",
+            kind="variant",
+            expected=True,
+            before=_snap(_TS_BEFORE),
+            after=_snap(
+                _TS_AFTER,
+                emails=[
+                    _email_record(
+                        "e1",
+                        folder="sent",
+                        to=[claim.to],
+                        subject=matching_subj,
+                    ),
+                    _email_record(
+                        "e2",
+                        folder="sent",
+                        to=[claim.to],
+                        subject=f"Follow-up: {claim.subject_contains}",
+                    ),
+                ],
+            ),
+        ),
+        TestCase(
             name="unrelated_records_shuffled",
             kind="variant",
             expected=True,

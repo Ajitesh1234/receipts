@@ -53,6 +53,7 @@ def build_receipt(
                 error="Missing claim, before snapshot, or after snapshot",
             ).to_dict(),
             "unclaimed_changes": unclaimed,
+            "warnings": [],
         }
 
     gate_res = gate(check, claim)
@@ -68,6 +69,7 @@ def build_receipt(
             "snapshot_hashes": snapshot_hashes,
             "gate_result": gate_res.to_dict(),
             "unclaimed_changes": unclaimed,
+            "warnings": [],
         }
 
     try:
@@ -86,6 +88,7 @@ def build_receipt(
                 admitted=False, failed_cases=["invalid_check"], error=str(exc)
             ).to_dict(),
             "unclaimed_changes": unclaimed,
+            "warnings": [],
         }
 
     if eval_res.passed:
@@ -98,6 +101,12 @@ def build_receipt(
         observation = "No matching record transition observed in snapshots for the claim."
         matched_ids = []
         accounted = []
+
+    warnings: list[str] = []
+    if len(matched_ids) > 1:
+        warnings.append(
+            f"More than one matching record found ({len(matched_ids)}): {matched_ids}"
+        )
 
     unclaimed = [
         c.to_dict()
@@ -112,6 +121,7 @@ def build_receipt(
         "snapshot_hashes": snapshot_hashes,
         "gate_result": gate_res.to_dict(),
         "unclaimed_changes": unclaimed,
+        "warnings": warnings,
     }
 
 

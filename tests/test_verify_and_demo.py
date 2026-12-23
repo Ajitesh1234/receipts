@@ -89,6 +89,41 @@ def test_verify_returns_verified_and_unclaimed_changes():
     assert len(receipt["unclaimed_changes"]) == 1
     assert receipt["unclaimed_changes"][0]["record_id"] == "i9"
     assert receipt["unclaimed_changes"][0]["attribution"] == "no_matching_agent_call"
+    assert receipt["warnings"] == []
+
+
+def test_verify_warns_when_more_than_one_matching_record():
+    src = InMemorySnapshotSource()
+    before = src.take_snapshot()
+    src.add_email(
+        {
+            "id": "e1",
+            "folder": "sent",
+            "to": ["a@x.com"],
+            "cc": [],
+            "subject": "Q4 report copy 1",
+            "labels": [],
+        }
+    )
+    src.add_email(
+        {
+            "id": "e2",
+            "folder": "sent",
+            "to": ["a@x.com"],
+            "cc": [],
+            "subject": "Q4 report copy 2",
+            "labels": [],
+        }
+    )
+    after = src.take_snapshot()
+
+    claim = email_sent("a@x.com", "Q4 report")
+    check = _valid_email_check("a@x.com", "Q4 report")
+    receipt = json.loads(verify(claim, check, before, after, []))
+    assert receipt["verdict"] == "verified"
+    assert receipt["matched_record_ids"] == ["e1", "e2"]
+    assert len(receipt["warnings"]) == 1
+    assert "more than one" in receipt["warnings"][0].lower() or "multiple" in receipt["warnings"][0].lower()
 
 
 def test_verify_returns_contradicted_when_left_as_draft():

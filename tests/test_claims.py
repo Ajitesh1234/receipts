@@ -22,6 +22,7 @@ def test_email_sent_test_cases_structure():
         "subject_different_case",
         "draft_became_sent",
         "extra_cc",
+        "two_matching_emails_sent",
         "unrelated_records_shuffled",
     } == names
 
