@@ -10,6 +10,9 @@ Milestone 1 implements the deterministic check-testing engine (no network, no AP
 - State diffing and unclaimed-change detection
 - Receipt generation (`verify`) and CLI demo (`python -m receipts demo`)
 
+## Limitations
+Passing the gate does not prove a check is correct. The gate only rejects checks that fail the current witness, mutant, and variant test cases; untested edge cases or subtle semantic bugs can still slip through.
+
 ## Requirements
 - Python 3.11+
 - `pytest` (for running tests)
