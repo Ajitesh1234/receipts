@@ -12,7 +12,7 @@ def test_gate_admits_valid_email_sent_check():
         "where": [
             {"field": "folder", "is": "eq", "value": "sent"},
             {"field": "to", "is": "contains_ci", "value": "a@x.com"},
-            {"field": "subject", "is": "contains", "value": "Q4 report"},
+            {"field": "subject", "is": "contains_ci", "value": "Q4 report"},
         ],
     }
     res = gate(check, claim)
@@ -29,7 +29,7 @@ def test_gate_admits_valid_issue_created_check():
         "scope": "new",
         "where": [
             {"field": "repo", "is": "eq", "value": "acme/app"},
-            {"field": "title", "is": "contains", "value": "Crash"},
+            {"field": "title", "is": "contains_ci", "value": "Crash"},
             {"field": "labels", "is": "contains", "value": "bug"},
             {"field": "labels", "is": "contains", "value": "p1"},
         ],

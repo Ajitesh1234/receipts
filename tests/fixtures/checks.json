@@ -13,7 +13,7 @@
         "where": [
           {"field": "folder", "is": "eq", "value": "sent"},
           {"field": "to", "is": "contains_ci", "value": "a@x.com"},
-          {"field": "subject", "is": "contains", "value": "Q4 report"}
+          {"field": "subject", "is": "contains_ci", "value": "Q4 report"}
         ]
       }
     },
@@ -30,7 +30,7 @@
         "scope": "new",
         "where": [
           {"field": "repo", "is": "eq", "value": "acme/app"},
-          {"field": "title", "is": "contains", "value": "Crash on login"},
+          {"field": "title", "is": "contains_ci", "value": "Crash on login"},
           {"field": "labels", "is": "contains", "value": "bug"},
           {"field": "labels", "is": "contains", "value": "urgent"}
         ]
@@ -85,7 +85,7 @@
       "where": [
         {"field": "folder", "is": "eq", "value": "sent"},
         {"field": "to", "is": "contains_ci", "value": "a@x.com"},
-        {"field": "subject", "is": "contains", "value": "Q4 report"}
+        {"field": "subject", "is": "contains_ci", "value": "Q4 report"}
       ]
     },
     "case_sensitive_address": {
@@ -95,7 +95,7 @@
       "where": [
         {"field": "folder", "is": "eq", "value": "sent"},
         {"field": "to", "is": "contains", "value": "a@x.com"},
-        {"field": "subject", "is": "contains", "value": "Q4 report"}
+        {"field": "subject", "is": "contains_ci", "value": "Q4 report"}
       ]
     },
     "conditions_split_across_two_records": {
@@ -116,7 +116,7 @@
           "scope": "became_true",
           "where": [
             {"field": "folder", "is": "eq", "value": "sent"},
-            {"field": "subject", "is": "contains", "value": "Q4 report"}
+            {"field": "subject", "is": "contains_ci", "value": "Q4 report"}
           ]
         }
       ]

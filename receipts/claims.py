@@ -288,6 +288,23 @@ def _build_email_sent_cases(claim: EmailSentClaim) -> list[TestCase]:
             ),
         ),
         TestCase(
+            name="subject_different_case",
+            kind="variant",
+            expected=True,
+            before=_snap(_TS_BEFORE),
+            after=_snap(
+                _TS_AFTER,
+                emails=[
+                    _email_record(
+                        "e1",
+                        folder="sent",
+                        to=[claim.to],
+                        subject=f"Update: {claim.subject_contains.swapcase()}",
+                    )
+                ],
+            ),
+        ),
+        TestCase(
             name="draft_became_sent",
             kind="variant",
             expected=True,
@@ -473,6 +490,23 @@ def _build_issue_created_cases(claim: IssueCreatedClaim) -> list[TestCase]:
                 expected=False,
                 before=_snap(_TS_BEFORE),
                 after=_snap(_TS_AFTER, issues=near_miss_issues),
+            ),
+            TestCase(
+                name="title_different_case",
+                kind="variant",
+                expected=True,
+                before=_snap(_TS_BEFORE),
+                after=_snap(
+                    _TS_AFTER,
+                    issues=[
+                        _issue_record(
+                            "i1",
+                            repo=claim.repo,
+                            title=f"Task: {claim.title_contains.swapcase()}",
+                            labels=req_labels,
+                        )
+                    ],
+                ),
             ),
             TestCase(
                 name="extra_labels",

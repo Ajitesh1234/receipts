@@ -17,7 +17,7 @@ def run_demo() -> str:
         "where": [
             {"field": "folder", "is": "eq", "value": "sent"},
             {"field": "to", "is": "contains_ci", "value": "alice@example.com"},
-            {"field": "subject", "is": "contains", "value": "Q4 budget"},
+            {"field": "subject", "is": "contains_ci", "value": "Q4 budget"},
         ],
     }
 

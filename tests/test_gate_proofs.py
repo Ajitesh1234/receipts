@@ -18,6 +18,8 @@ def test_correct_checks_are_admitted():
     fixtures = _load_fixtures()
 
     em_spec = fixtures["correct"]["email_sent"]
+    em_subj_preds = [p for p in em_spec["check"]["where"] if p["field"] == "subject"]
+    assert em_subj_preds and em_subj_preds[0]["is"] == "contains_ci"
     em_claim = email_sent(
         em_spec["claim"]["to"], em_spec["claim"]["subject_contains"]
     )
@@ -27,6 +29,8 @@ def test_correct_checks_are_admitted():
 
     is_spec = fixtures["correct"]["issue_created"]
     assert is_spec["check"]["scope"] == "new"
+    is_title_preds = [p for p in is_spec["check"]["where"] if p["field"] == "title"]
+    assert is_title_preds and is_title_preds[0]["is"] == "contains_ci"
     is_claim = issue_created(
         is_spec["claim"]["repo"],
         is_spec["claim"]["title_contains"],
@@ -45,7 +49,7 @@ def test_issue_created_became_true_check_is_rejected_on_old_issue_edited():
         "scope": "became_true",
         "where": [
             {"field": "repo", "is": "eq", "value": "acme/app"},
-            {"field": "title", "is": "contains", "value": "Crash on login"},
+            {"field": "title", "is": "contains_ci", "value": "Crash on login"},
             {"field": "labels", "is": "contains", "value": "bug"},
             {"field": "labels", "is": "contains", "value": "urgent"},
         ],
@@ -76,6 +80,7 @@ def test_issue_created_became_true_check_is_rejected_on_old_issue_edited():
             {
                 "witness",
                 "address_different_case",
+                "subject_different_case",
                 "draft_became_sent",
                 "extra_cc",
                 "unrelated_records_shuffled",

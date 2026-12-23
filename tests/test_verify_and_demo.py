@@ -20,7 +20,7 @@ def _valid_email_check(to: str, subj: str) -> dict:
         "where": [
             {"field": "folder", "is": "eq", "value": "sent"},
             {"field": "to", "is": "contains_ci", "value": to},
-            {"field": "subject", "is": "contains", "value": subj},
+            {"field": "subject", "is": "contains_ci", "value": subj},
         ],
     }
 
