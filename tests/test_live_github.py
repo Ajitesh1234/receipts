@@ -47,3 +47,13 @@ def test_latest_is_resolved_to_a_concrete_version():
     client = ComposioToolClient("key", "user", sdk_client=SimpleNamespace(tools=Tools()))
     client.execute_read("GITHUB_LIST_REPOSITORY_ISSUES", {})
     assert sent == ["20260101_00"]
+
+
+def test_each_tool_gets_its_own_version():
+    class Tools:
+        def get_raw_composio_tool_by_slug(self, slug):
+            return SimpleNamespace(version=f"version-of-{slug}")
+
+    client = ComposioToolClient("key", "user", sdk_client=SimpleNamespace(tools=Tools()))
+    assert client._resolve_version("A") == "version-of-A"
+    assert client._resolve_version("B") == "version-of-B"

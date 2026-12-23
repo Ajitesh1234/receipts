@@ -135,8 +135,10 @@ class Snapshot:
         return data
 
     def canonical_hash(self) -> str:
-        """Compute deterministic SHA-256 hex digest of snapshot contents."""
-        payload = json.dumps(self.to_dict(), sort_keys=True, separators=(",", ":"))
+        """SHA-256 of what was observed; capture time is excluded."""
+        data = self.to_dict()
+        del data["taken_at"]
+        payload = json.dumps(data, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
     @classmethod

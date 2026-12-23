@@ -42,6 +42,10 @@ def build_receipt(
         "before": before.canonical_hash() if before is not None else None,
         "after": after.canonical_hash() if after is not None else None,
     }
+    snapshot_times = {
+        "before": before.taken_at if before is not None else None,
+        "after": after.taken_at if after is not None else None,
+    }
 
     if claim is None or before is None or after is None:
         unclaimed = (
@@ -55,6 +59,7 @@ def build_receipt(
             "claim": claim.to_dict() if claim is not None else None,
             "matched_record_ids": [],
             "snapshot_hashes": snapshot_hashes,
+            "snapshot_times": snapshot_times,
             "gate_result": GateResult(
                 admitted=False,
                 failed_cases=["missing_data"],
@@ -91,6 +96,7 @@ def build_receipt(
             "claim": claim.to_dict(),
             "matched_record_ids": [],
             "snapshot_hashes": snapshot_hashes,
+            "snapshot_times": snapshot_times,
             "gate_result": GateResult(
                 admitted=False,
                 failed_cases=["missing_collection"],
@@ -111,6 +117,7 @@ def build_receipt(
             "claim": claim.to_dict(),
             "matched_record_ids": [],
             "snapshot_hashes": snapshot_hashes,
+            "snapshot_times": snapshot_times,
             "gate_result": gate_res.to_dict(),
             "unclaimed_changes": unclaimed,
             "warnings": [],
@@ -128,6 +135,7 @@ def build_receipt(
             "claim": claim.to_dict(),
             "matched_record_ids": [],
             "snapshot_hashes": snapshot_hashes,
+            "snapshot_times": snapshot_times,
             "gate_result": GateResult(
                 admitted=False, failed_cases=["invalid_check"], error=str(exc)
             ).to_dict(),
@@ -163,6 +171,7 @@ def build_receipt(
         "claim": claim.to_dict(),
         "matched_record_ids": matched_ids,
         "snapshot_hashes": snapshot_hashes,
+        "snapshot_times": snapshot_times,
         "gate_result": gate_res.to_dict(),
         "unclaimed_changes": unclaimed,
         "warnings": warnings,

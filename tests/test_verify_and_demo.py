@@ -225,3 +225,18 @@ def test_demo_output_and_cli():
     )
     assert '"verdict": "contradicted"' in proc.stdout
     assert '"verdict": "verified"' in proc.stdout
+
+
+def test_hash_depends_on_observed_state_not_capture_time():
+    from receipts import Snapshot, build_receipt
+
+    issue = {"id": "i1", "repo": "a/b", "title": "x", "state": "open", "labels": []}
+    first = Snapshot(source="s", taken_at="t1", collections={"issues": [issue]})
+    later = Snapshot(source="s", taken_at="t2", collections={"issues": [issue]})
+    closed = Snapshot(
+        source="s", taken_at="t1", collections={"issues": [{**issue, "state": "closed"}]}
+    )
+    assert first.canonical_hash() == later.canonical_hash()
+    assert first.canonical_hash() != closed.canonical_hash()
+    receipt = build_receipt(None, None, first, later)
+    assert receipt["snapshot_times"] == {"before": "t1", "after": "t2"}

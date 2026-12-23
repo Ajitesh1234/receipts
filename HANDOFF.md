@@ -6,10 +6,8 @@
 - **Completed (Milestone 2 — GitHub issues via Composio), offline only:**
   - Read-only client and tool allowlist, `GitHubSnapshotSource`, failure handling, offline tests, `python -m receipts live-github`.
   - Fixed: the SDK refuses `version="latest"`, so the client now resolves a concrete version first. A UTF-8 BOM in `.env` is now accepted.
-- **Not yet confirmed:** no live call has been made. The response shape of `GITHUB_LIST_REPOSITORY_ISSUES` is unverified; an unexpected shape gives no issues collection.
-- **Next:** run the live script.
-  - `pip install -e ".[dev,live]"`
-  - `python -m receipts live-github --title "login bug"`
+- **Live check (23 Dec):** `live-github` returned `verified` after a new issue was created by hand, and `contradicted` when none was created.
+- **Next:** Gmail read-only source.
 
 ## Composio SDK Reference (Milestone 2)
 - **Package & Version:** `composio` (`0.37.0` latest stable on PyPI; legacy `composio-core` deprecated).
@@ -20,7 +18,7 @@
 
 ## Decisions Made (Unspecified Details)
 1. **Package & Test Layout:** Organized as `receipts/` package + `tests/` directory configured via `pyproject.toml` (Python >= 3.11, zero runtime dependencies, `pytest` for tests).
-2. **Snapshot Structure & Hashing:** `Snapshot(source, taken_at, collections)` validates known collections (`emails`, `issues`), known fields per collection, email `folder` values (`draft|sent|inbox`), string-list types, and unique non-empty string `id` per collection. Missing collections are preserved as absent (`has_collection()`, `records()` raises `KeyError`, `to_dict()` omits absent collections). `canonical_hash()` computes SHA-256 over canonical JSON (`sort_keys=True`).
+2. **Snapshot Structure & Hashing:** `Snapshot(source, taken_at, collections)` validates known collections (`emails`, `issues`), known fields per collection, email `folder` values (`draft|sent|inbox`), string-list types, and unique non-empty string `id` per collection. Missing collections are preserved as absent (`has_collection()`, `records()` raises `KeyError`, `to_dict()` omits absent collections). `canonical_hash()` computes SHA-256 over canonical JSON (`sort_keys=True`), excluding `taken_at`, so identical state gives an identical hash.
 3. **Rule Language AST Keys:**
    - `and` / `or` use `"checks": [...]` (must be non-empty list; empty raises `CheckError`).
    - `not` uses `"check": {...}`.
@@ -34,7 +32,7 @@
    - If `issue_created` has empty `labels=()`, `required_label_missing` is omitted since there is no required label to remove.
 6. **Gate Error Handling:** `gate(check, claim)` catches `CheckError` during upfront validation and returns `GateResult(admitted=False, failed_cases=["invalid_check"], error=...)` rather than raising, so `verify(...)` consistently emits `verdict="cannot_tell"`.
 7. **Unclaimed-Change Attribution & Diff:** `CheckResult` tracks collection-scoped `matched_records: list[tuple[str, str]]` in addition to `matched_ids: list[str]` so identical record IDs across `emails` and `issues` do not collide. `diff(before, after)` only compares collections present in both snapshots. Tool-log correlation matches `entry["record_id"] == change.record_id`.
-8. **Receipt Return Type & Fields:** `verify(...)` returns a formatted JSON `str`, while `build_receipt(...)` returns the underlying `dict`. Receipt keys are `verdict`, `observation`, `claim`, `matched_record_ids`, `snapshot_hashes`, `gate_result`, `unclaimed_changes`, and `warnings`.
+8. **Receipt Return Type & Fields:** `verify(...)` returns a formatted JSON `str`, while `build_receipt(...)` returns the underlying `dict`. Receipt keys are `verdict`, `observation`, `claim`, `matched_record_ids`, `snapshot_hashes`, `snapshot_times`, `gate_result`, `unclaimed_changes`, and `warnings`.
 
 ## Uncertainties / Open Questions
 - **List `contains_ci` on display-name email strings:** If future real adapters store `"Alice <a@x.com>"` instead of `"a@x.com"` in `to[]`, list-element equality (`contains_ci`) would not match `"a@x.com"` unless adapters normalize addresses to bare emails or the semantics are changed to substring-in-element (which has trade-offs for `ba@x.com` vs `a@x.com`).

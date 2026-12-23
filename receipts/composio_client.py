@@ -128,6 +128,7 @@ class ComposioToolClient:
         self._api_key = api_key
         self._user_id = user_id
         self._version = version
+        self._resolved_versions: dict[str, str] = {}
         if sdk_client is not None:
             self._sdk = sdk_client
         else:
@@ -157,12 +158,14 @@ class ComposioToolClient:
 
     def _resolve_version(self, tool_slug: str) -> str:
         """Turn "latest" into a concrete version; the SDK refuses to execute "latest"."""
-        if self._version == "latest":
+        if self._version != "latest":
+            return self._version
+        if tool_slug not in self._resolved_versions:
             found = self._sdk.tools.get_raw_composio_tool_by_slug(tool_slug).version
             if not isinstance(found, str) or not found or found == "latest":
                 raise RuntimeError(f"No concrete version reported for {tool_slug}")
-            self._version = found
-        return self._version
+            self._resolved_versions[tool_slug] = found
+        return self._resolved_versions[tool_slug]
 
     def execute_read(self, tool_slug: str, arguments: Mapping[str, Any]) -> Any:
         enforce_read_only_tool(tool_slug)
