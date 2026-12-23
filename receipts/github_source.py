@@ -54,6 +54,8 @@ def _extract_issue_items(raw: Any) -> list[dict[str, Any]]:
     if isinstance(data, list):
         items = data
     elif isinstance(data, dict):
+        if isinstance(data, dict) and data.get("incomplete_results") is True:
+            raise GitHubFetchError("Tool response reported incomplete_results=true")
         matched_keys = [
             k for k in ("details", "issues", "items") if k in data
         ]
@@ -195,11 +197,13 @@ class GitHubSnapshotSource:
         except (ReadOnlyToolError, RepoNotAllowedError):
             raise
         except Exception as exc:
-            self.last_error = str(exc)
+            reason = str(exc) or type(exc).__name__
+            self.last_error = reason
             return Snapshot(
                 source=f"github:{self.repo}",
                 taken_at=self._clock(),
                 collections={},
+                errors={"issues": reason},
             )
 
         return Snapshot(

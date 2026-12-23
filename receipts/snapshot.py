@@ -70,6 +70,7 @@ class Snapshot:
     source: str
     taken_at: str
     collections: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    errors: dict[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if not isinstance(self.source, str) or not self.source:
@@ -78,6 +79,8 @@ class Snapshot:
             raise ValueError("Snapshot 'taken_at' must be a non-empty string")
         if not isinstance(self.collections, dict):
             raise ValueError("Snapshot 'collections' must be a dict")
+        if not isinstance(self.errors, dict):
+            raise ValueError("Snapshot 'errors' must be a dict")
 
         normalized: dict[str, list[dict[str, Any]]] = {}
         for col, records in self.collections.items():
@@ -92,7 +95,16 @@ class Snapshot:
                 copied_records.append(deepcopy(rec))
             normalized[col] = copied_records
 
+        normalized_errors: dict[str, str] = {}
+        for col, msg in self.errors.items():
+            if col not in COLLECTION_FIELDS:
+                raise ValueError(f"Unknown collection in errors: {col!r}")
+            if not isinstance(msg, str) or not msg:
+                raise ValueError(f"Error reason for collection {col!r} must be a non-empty string")
+            normalized_errors[col] = msg
+
         object.__setattr__(self, "collections", normalized)
+        object.__setattr__(self, "errors", normalized_errors)
 
     def has_collection(self, collection: str) -> bool:
         """Return True if the snapshot explicitly includes the given collection."""
@@ -118,6 +130,8 @@ class Snapshot:
         }
         for col in sorted(self.collections):
             data[col] = deepcopy(self.collections[col])
+        if self.errors:
+            data["errors"] = dict(sorted(self.errors.items()))
         return data
 
     def canonical_hash(self) -> str:
@@ -132,7 +146,8 @@ class Snapshot:
             raise ValueError("Snapshot data must be a dict")
         source = data.get("source")
         taken_at = data.get("taken_at")
+        errors = data.get("errors", {})
         collections = {
-            k: v for k, v in data.items() if k not in {"source", "taken_at"}
+            k: v for k, v in data.items() if k not in {"source", "taken_at", "errors"}
         }
-        return cls(source=source, taken_at=taken_at, collections=collections)
+        return cls(source=source, taken_at=taken_at, collections=collections, errors=errors)

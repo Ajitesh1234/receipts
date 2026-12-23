@@ -73,13 +73,19 @@ def build_receipt(
             for side, snap in (("before", before), ("after", after))
             if not snap.has_collection(claim_col)
         ]
+        reasons = [
+            f"{side}: {snap.errors[claim_col]}"
+            for side, snap in (("before", before), ("after", after))
+            if not snap.has_collection(claim_col) and claim_col in snap.errors
+        ]
+        detail = f" ({'; '.join(reasons)})" if reasons else ""
         unclaimed = [
             c.to_dict() for c in find_unclaimed_changes(before, after, tool_log, ())
         ]
         return {
             "verdict": "cannot_tell",
             "observation": (
-                f"Collection {claim_col!r} missing from {', '.join(missing_in)} snapshot; "
+                f"Collection {claim_col!r} missing from {', '.join(missing_in)} snapshot{detail}; "
                 "cannot determine outcome."
             ),
             "claim": claim.to_dict(),
@@ -88,7 +94,7 @@ def build_receipt(
             "gate_result": GateResult(
                 admitted=False,
                 failed_cases=["missing_collection"],
-                error=f"Missing collection {claim_col!r} in {', '.join(missing_in)}",
+                error=f"Missing collection {claim_col!r} in {', '.join(missing_in)}{detail}",
             ).to_dict(),
             "unclaimed_changes": unclaimed,
             "warnings": [],
