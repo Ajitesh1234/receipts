@@ -13,6 +13,7 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
+live = ["composio>=0.37.0"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

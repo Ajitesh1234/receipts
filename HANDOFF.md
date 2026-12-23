@@ -2,27 +2,17 @@
 
 ## Current Status
 - **Completed (Milestone 1 — Check-Testing Engine + Follow-up Fixes 1–7):**
-  - Step 0: Repo initialized with Apache-2.0 `LICENSE`, `.gitignore` (includes `.env`), `README.md`, `AGENTS.md` (with exact Design rules), and `HANDOFF.md`.
-  - Step 1: `Snapshot` model (`receipts/snapshot.py`) and safe JSON rule interpreter (`receipts/interpreter.py`).
-  - Step 2: Claim types (`email_sent`, `issue_created`) and deterministic witness/mutant/variant test-state builders (`receipts/claims.py`).
-  - Step 3: Check admission gate `gate(check, claim)` (`receipts/gate.py`).
-  - Step 4: Correct and bad check fixtures (`tests/fixtures/checks.json`) and gate proof tests (`tests/test_gate_proofs.py`), including `"all"` empty-match test.
-  - Step 5: `diff(before, after)`, tool-log attribution (`matches_agent_call` / `no_matching_agent_call`), and `find_unclaimed_changes` (`receipts/diff.py`).
-  - Step 6: `SnapshotSource` protocol + `InMemorySnapshotSource` (`receipts/sources.py`), `verify(...)` / `build_receipt(...)` (`receipts/verify.py`), and `python -m receipts demo` (`receipts/demo.py`, `receipts/__main__.py`).
-  - Follow-up fixes (each committed separately with failing test first, no push):
-    1. Added `old_issue_edited_to_match` mutant for `issue_created` and updated the correct fixture check (and gate unit test) to use `scope="new"`.
-    2. Added `matching_email_only_in_inbox` mutant for `email_sent`.
-    3. Added `subject_different_case` (`email_sent`) and `title_different_case` (`issue_created`) variants and updated checks to use `contains_ci` for `subject` and `title`.
-    4. Added `two_matching_emails_sent` variant for `email_sent` and added a `warnings` list to receipts reporting when more than one matching record is found.
-    5. Varied surrounding wording across all `email_sent` and `issue_created` variants so checks hardcoding `"Update: ..."` or `"Task: ..."` are rejected by the gate.
-    6. Stopped `Snapshot` from defaulting missing collections to `[]`, skipped missing collections in `diff`, and returned `verdict="cannot_tell"` in `verify` when the claim's collection is absent from `before` or `after`.
-    7. Documented in `README.md` that passing the gate does not prove a check is correct.
-  - Verification: All 50 pytest tests pass.
+  - Steps 0–6 and follow-up Fixes 1–7 complete; 50 baseline tests pass.
+- **In Progress (Milestone 2 — Real GitHub Issues via Composio):**
+  - Step 1: Added optional `live = ["composio>=0.37.0"]` in `pyproject.toml`; implemented `receipts/composio_client.py` (`ToolClient`, `FakeToolClient`, `ComposioToolClient`, `ALLOWED_GITHUB_READ_TOOLS`, `enforce_read_only_tool`, `load_composio_config`, `redact_secret`).
+- **Next:** Step 2 (`GitHubSnapshotSource` with pagination, PR exclusion, stable id, and label extraction).
 
-- **Next (Milestone 2+):**
-  - Real `SnapshotSource` adapters for target applications (e.g., mail / issue trackers).
-  - Check writer integration (later milestone) that sees only structured claims and field names, routed exclusively through Nebius Token Factory.
-  - Additional claim types and multi-claim verification bundles if needed.
+## Composio SDK Reference (Milestone 2)
+- **Package & Version:** `composio` (`0.37.0` latest stable on PyPI; legacy `composio-core` deprecated).
+- **Direct Execution API:** `Composio(api_key=...).tools.execute(slug=..., arguments=..., user_id=..., version="latest")`.
+- **Tool Used:** `GITHUB_LIST_REPOSITORY_ISSUES` (toolkit `github`).
+- **Input Parameters:** `owner`, `repo`, `state` (`open`/`closed`/`all`), `sort` (`created`/`updated`/`comments`), `direction` (`asc`/`desc`), `per_page` (max 100), `page` (1-based).
+- **Issue Fields:** `id` (integer), `number`, `title`, `state`, `labels` (objects with `name`), `pull_request` (present/non-null for PRs).
 
 ## Decisions Made (Unspecified Details)
 1. **Package & Test Layout:** Organized as `receipts/` package + `tests/` directory configured via `pyproject.toml` (Python >= 3.11, zero runtime dependencies, `pytest` for tests).
