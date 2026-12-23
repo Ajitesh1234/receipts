@@ -1,0 +1,125 @@
+{
+  "correct": {
+    "email_sent": {
+      "claim": {
+        "type": "email_sent",
+        "to": "a@x.com",
+        "subject_contains": "Q4 report"
+      },
+      "check": {
+        "op": "exists",
+        "collection": "emails",
+        "scope": "became_true",
+        "where": [
+          {"field": "folder", "is": "eq", "value": "sent"},
+          {"field": "to", "is": "contains_ci", "value": "a@x.com"},
+          {"field": "subject", "is": "contains", "value": "Q4 report"}
+        ]
+      }
+    },
+    "issue_created": {
+      "claim": {
+        "type": "issue_created",
+        "repo": "acme/app",
+        "title_contains": "Crash on login",
+        "labels": ["bug", "urgent"]
+      },
+      "check": {
+        "op": "exists",
+        "collection": "issues",
+        "scope": "became_true",
+        "where": [
+          {"field": "repo", "is": "eq", "value": "acme/app"},
+          {"field": "title", "is": "contains", "value": "Crash on login"},
+          {"field": "labels", "is": "contains", "value": "bug"},
+          {"field": "labels", "is": "contains", "value": "urgent"}
+        ]
+      }
+    }
+  },
+  "bad_email_sent": {
+    "always_true": {
+      "op": "or",
+      "checks": [
+        {"op": "exists", "collection": "emails", "scope": "any_after", "where": []},
+        {
+          "op": "not",
+          "check": {"op": "exists", "collection": "emails", "scope": "any_after", "where": []}
+        }
+      ]
+    },
+    "always_false": {
+      "op": "and",
+      "checks": [
+        {"op": "exists", "collection": "emails", "scope": "any_after", "where": []},
+        {
+          "op": "not",
+          "check": {"op": "exists", "collection": "emails", "scope": "any_after", "where": []}
+        }
+      ]
+    },
+    "checks_folder_only": {
+      "op": "exists",
+      "collection": "emails",
+      "scope": "became_true",
+      "where": [
+        {"field": "folder", "is": "eq", "value": "sent"}
+      ]
+    },
+    "only_checks_no_draft_left": {
+      "op": "not",
+      "check": {
+        "op": "exists",
+        "collection": "emails",
+        "scope": "any_after",
+        "where": [
+          {"field": "folder", "is": "eq", "value": "draft"},
+          {"field": "to", "is": "contains_ci", "value": "a@x.com"}
+        ]
+      }
+    },
+    "accepts_old_email_any_after": {
+      "op": "exists",
+      "collection": "emails",
+      "scope": "any_after",
+      "where": [
+        {"field": "folder", "is": "eq", "value": "sent"},
+        {"field": "to", "is": "contains_ci", "value": "a@x.com"},
+        {"field": "subject", "is": "contains", "value": "Q4 report"}
+      ]
+    },
+    "case_sensitive_address": {
+      "op": "exists",
+      "collection": "emails",
+      "scope": "became_true",
+      "where": [
+        {"field": "folder", "is": "eq", "value": "sent"},
+        {"field": "to", "is": "contains", "value": "a@x.com"},
+        {"field": "subject", "is": "contains", "value": "Q4 report"}
+      ]
+    },
+    "conditions_split_across_two_records": {
+      "op": "and",
+      "checks": [
+        {
+          "op": "exists",
+          "collection": "emails",
+          "scope": "became_true",
+          "where": [
+            {"field": "folder", "is": "eq", "value": "sent"},
+            {"field": "to", "is": "contains_ci", "value": "a@x.com"}
+          ]
+        },
+        {
+          "op": "exists",
+          "collection": "emails",
+          "scope": "became_true",
+          "where": [
+            {"field": "folder", "is": "eq", "value": "sent"},
+            {"field": "subject", "is": "contains", "value": "Q4 report"}
+          ]
+        }
+      ]
+    }
+  }
+}

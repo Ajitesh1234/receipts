@@ -1,0 +1,136 @@
+"""Step 4 proof tests: correct checks pass the gate, bad checks fail for expected reasons."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from receipts import Snapshot, email_sent, evaluate, gate, issue_created
+
+FIXTURES_PATH = Path(__file__).parent / "fixtures" / "checks.json"
+
+
+def _load_fixtures() -> dict:
+    return json.loads(FIXTURES_PATH.read_text(encoding="utf-8"))
+
+
+def test_correct_checks_are_admitted():
+    fixtures = _load_fixtures()
+
+    em_spec = fixtures["correct"]["email_sent"]
+    em_claim = email_sent(
+        em_spec["claim"]["to"], em_spec["claim"]["subject_contains"]
+    )
+    em_res = gate(em_spec["check"], em_claim)
+    assert em_res.admitted is True
+    assert em_res.failed_cases == []
+
+    is_spec = fixtures["correct"]["issue_created"]
+    is_claim = issue_created(
+        is_spec["claim"]["repo"],
+        is_spec["claim"]["title_contains"],
+        is_spec["claim"]["labels"],
+    )
+    is_res = gate(is_spec["check"], is_claim)
+    assert is_res.admitted is True
+    assert is_res.failed_cases == []
+
+
+@pytest.mark.parametrize(
+    ("bad_name", "expected_failed_cases"),
+    [
+        (
+            "always_true",
+            {
+                "nothing_changed",
+                "left_as_draft",
+                "wrong_recipient",
+                "wrong_subject",
+                "already_sent_before",
+                "old_email_gained_label",
+                "near_miss_pair",
+            },
+        ),
+        (
+            "always_false",
+            {
+                "witness",
+                "address_different_case",
+                "draft_became_sent",
+                "extra_cc",
+                "unrelated_records_shuffled",
+            },
+        ),
+        (
+            "checks_folder_only",
+            {"wrong_recipient", "wrong_subject", "near_miss_pair"},
+        ),
+        (
+            "only_checks_no_draft_left",
+            {
+                "nothing_changed",
+                "wrong_recipient",
+                "wrong_subject",
+                "already_sent_before",
+                "old_email_gained_label",
+                "near_miss_pair",
+            },
+        ),
+        (
+            "accepts_old_email_any_after",
+            {"already_sent_before", "old_email_gained_label"},
+        ),
+        (
+            "case_sensitive_address",
+            {"address_different_case"},
+        ),
+        (
+            "conditions_split_across_two_records",
+            {"near_miss_pair"},
+        ),
+    ],
+)
+def test_bad_checks_are_rejected_for_expected_reason(bad_name, expected_failed_cases):
+    fixtures = _load_fixtures()
+    em_spec = fixtures["correct"]["email_sent"]
+    claim = email_sent(
+        em_spec["claim"]["to"], em_spec["claim"]["subject_contains"]
+    )
+    bad_check = fixtures["bad_email_sent"][bad_name]
+
+    res = gate(bad_check, claim)
+    assert res.admitted is False
+    assert set(res.failed_cases) == expected_failed_cases
+
+
+def test_all_with_nothing_matching_where_is_false():
+    before = Snapshot(
+        source="test",
+        taken_at="2026-12-23T00:00:00Z",
+        collections={"emails": [], "issues": []},
+    )
+    after = Snapshot(
+        source="test",
+        taken_at="2026-12-23T00:01:00Z",
+        collections={
+            "emails": [
+                {
+                    "id": "e1",
+                    "folder": "inbox",
+                    "to": ["someone@example.com"],
+                    "cc": [],
+                    "subject": "Hi",
+                    "labels": [],
+                }
+            ],
+            "issues": [],
+        },
+    )
+    check = {
+        "op": "all",
+        "collection": "emails",
+        "scope": "became_true",
+        "where": [{"field": "folder", "is": "eq", "value": "sent"}],
+        "require": [{"field": "to", "is": "contains_ci", "value": "a@x.com"}],
+    }
+    assert evaluate(check, before, after) is False
