@@ -63,6 +63,7 @@ def test_issue_created_became_true_check_is_rejected_on_old_issue_edited():
             {
                 "nothing_changed",
                 "left_as_draft",
+                "matching_email_only_in_inbox",
                 "wrong_recipient",
                 "wrong_subject",
                 "already_sent_before",
@@ -88,6 +89,7 @@ def test_issue_created_became_true_check_is_rejected_on_old_issue_edited():
             "only_checks_no_draft_left",
             {
                 "nothing_changed",
+                "matching_email_only_in_inbox",
                 "wrong_recipient",
                 "wrong_subject",
                 "already_sent_before",

@@ -12,6 +12,7 @@ def test_email_sent_test_cases_structure():
         "witness",
         "nothing_changed",
         "left_as_draft",
+        "matching_email_only_in_inbox",
         "wrong_recipient",
         "wrong_subject",
         "already_sent_before",

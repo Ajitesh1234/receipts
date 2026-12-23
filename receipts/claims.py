@@ -186,6 +186,21 @@ def _build_email_sent_cases(claim: EmailSentClaim) -> list[TestCase]:
             ),
         ),
         TestCase(
+            name="matching_email_only_in_inbox",
+            kind="mutant",
+            expected=False,
+            before=_snap(_TS_BEFORE, emails=[unrelated_inbox]),
+            after=_snap(
+                _TS_AFTER,
+                emails=[
+                    unrelated_inbox,
+                    _email_record(
+                        "e1", folder="inbox", to=[claim.to], subject=matching_subj
+                    ),
+                ],
+            ),
+        ),
+        TestCase(
             name="wrong_recipient",
             kind="mutant",
             expected=False,
