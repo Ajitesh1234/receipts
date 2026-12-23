@@ -26,6 +26,7 @@ def test_correct_checks_are_admitted():
     assert em_res.failed_cases == []
 
     is_spec = fixtures["correct"]["issue_created"]
+    assert is_spec["check"]["scope"] == "new"
     is_claim = issue_created(
         is_spec["claim"]["repo"],
         is_spec["claim"]["title_contains"],
@@ -34,6 +35,24 @@ def test_correct_checks_are_admitted():
     is_res = gate(is_spec["check"], is_claim)
     assert is_res.admitted is True
     assert is_res.failed_cases == []
+
+
+def test_issue_created_became_true_check_is_rejected_on_old_issue_edited():
+    claim = issue_created("acme/app", "Crash on login", ["bug", "urgent"])
+    became_true_check = {
+        "op": "exists",
+        "collection": "issues",
+        "scope": "became_true",
+        "where": [
+            {"field": "repo", "is": "eq", "value": "acme/app"},
+            {"field": "title", "is": "contains", "value": "Crash on login"},
+            {"field": "labels", "is": "contains", "value": "bug"},
+            {"field": "labels", "is": "contains", "value": "urgent"},
+        ],
+    }
+    res = gate(became_true_check, claim)
+    assert res.admitted is False
+    assert "old_issue_edited_to_match" in res.failed_cases
 
 
 @pytest.mark.parametrize(

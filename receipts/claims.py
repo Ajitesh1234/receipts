@@ -410,6 +410,23 @@ def _build_issue_created_cases(claim: IssueCreatedClaim) -> list[TestCase]:
             before=_snap(_TS_BEFORE, issues=[witness_issue]),
             after=_snap(_TS_AFTER, issues=[witness_issue]),
         ),
+        TestCase(
+            name="old_issue_edited_to_match",
+            kind="mutant",
+            expected=False,
+            before=_snap(
+                _TS_BEFORE,
+                issues=[
+                    _issue_record(
+                        "i1",
+                        repo=claim.repo,
+                        title=wrong_title,
+                        labels=[],
+                    )
+                ],
+            ),
+            after=_snap(_TS_AFTER, issues=[witness_issue]),
+        ),
     ]
 
     if req_labels:

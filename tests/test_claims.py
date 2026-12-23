@@ -44,6 +44,7 @@ def test_issue_created_test_cases_structure():
         "wrong_repo",
         "wrong_title",
         "issue_already_existed",
+        "old_issue_edited_to_match",
         "required_label_missing",
         "near_miss_pair",
         "extra_labels",

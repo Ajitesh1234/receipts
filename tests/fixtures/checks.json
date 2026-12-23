@@ -27,7 +27,7 @@
       "check": {
         "op": "exists",
         "collection": "issues",
-        "scope": "became_true",
+        "scope": "new",
         "where": [
           {"field": "repo", "is": "eq", "value": "acme/app"},
           {"field": "title", "is": "contains", "value": "Crash on login"},

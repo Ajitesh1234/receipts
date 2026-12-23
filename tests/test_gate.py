@@ -26,7 +26,7 @@ def test_gate_admits_valid_issue_created_check():
     check = {
         "op": "exists",
         "collection": "issues",
-        "scope": "became_true",
+        "scope": "new",
         "where": [
             {"field": "repo", "is": "eq", "value": "acme/app"},
             {"field": "title", "is": "contains", "value": "Crash"},
