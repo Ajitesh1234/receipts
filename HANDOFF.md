@@ -3,15 +3,17 @@
 ## Current Status
 - **Completed (Milestone 1 — Check-Testing Engine + Follow-up Fixes 1–7):**
   - Steps 0–6 and follow-up Fixes 1–7 complete; 50 baseline tests pass.
-- **In Progress (Milestone 2 — Real GitHub Issues via Composio):**
-  - Step 1: Added optional `live = ["composio>=0.37.0"]` in `pyproject.toml`; implemented `receipts/composio_client.py`.
-  - Step 2: Implemented `GitHubSnapshotSource` (`receipts/github_source.py`).
-  - Step 3: Added optional `Snapshot.errors` (omitted when empty), `incomplete_results` rejection, and error propagation into `verify()` receipts so missing `"issues"` returns `cannot_tell` with the reason.
-- **Next:** Step 4 (offline tests with fake client covering pagination, PR exclusion, closed issues, errors -> `cannot_tell`, empty repo, malformed responses, write tool refusal, other repo refusal, secret redaction).
+- **Completed (Milestone 2 — GitHub issues via Composio), offline only:**
+  - Read-only client and tool allowlist, `GitHubSnapshotSource`, failure handling, offline tests, `python -m receipts live-github`.
+  - Fixed: the SDK refuses `version="latest"`, so the client now resolves a concrete version first. A UTF-8 BOM in `.env` is now accepted.
+- **Not yet confirmed:** no live call has been made. The response shape of `GITHUB_LIST_REPOSITORY_ISSUES` is unverified; an unexpected shape gives no issues collection.
+- **Next:** run the live script.
+  - `pip install -e ".[dev,live]"`
+  - `python -m receipts live-github --title "login bug"`
 
 ## Composio SDK Reference (Milestone 2)
 - **Package & Version:** `composio` (`0.37.0` latest stable on PyPI; legacy `composio-core` deprecated).
-- **Direct Execution API:** `Composio(api_key=...).tools.execute(slug=..., arguments=..., user_id=..., version="latest")`.
+- **Direct Execution API:** `Composio(api_key=...).tools.execute(slug=..., arguments=..., user_id=..., version=<concrete version>)`.
 - **Tool Used:** `GITHUB_LIST_REPOSITORY_ISSUES` (toolkit `github`).
 - **Input Parameters:** `owner`, `repo`, `state` (`open`/`closed`/`all`), `sort` (`created`/`updated`/`comments`), `direction` (`asc`/`desc`), `per_page` (max 100), `page` (1-based).
 - **Issue Fields:** `id` (integer), `number`, `title`, `state`, `labels` (objects with `name`), `pull_request` (present/non-null for PRs).

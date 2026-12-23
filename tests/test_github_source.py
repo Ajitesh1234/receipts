@@ -261,7 +261,12 @@ def test_env_fallback_and_secret_redaction(tmp_path: Path):
     def leaking_exec(**_kwargs):
         raise RuntimeError("auth failed for super-secret-value")
 
-    sdk_stub = SimpleNamespace(tools=SimpleNamespace(execute=leaking_exec))
+    sdk_stub = SimpleNamespace(
+        tools=SimpleNamespace(
+            execute=leaking_exec,
+            get_raw_composio_tool_by_slug=lambda _slug: SimpleNamespace(version="1"),
+        )
+    )
     client = ComposioToolClient("super-secret-value", "u-123", sdk_client=sdk_stub)
     with pytest.raises(RuntimeError) as exc_info:
         client.execute_read("GITHUB_LIST_REPOSITORY_ISSUES", {"owner": "a", "repo": "b"})

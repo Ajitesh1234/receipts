@@ -45,7 +45,7 @@ def _read_env_keys(env_path: Path, keys: frozenset[str]) -> dict[str, str]:
     found: dict[str, str] = {}
     if not env_path.is_file():
         return found
-    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+    for raw_line in env_path.read_text(encoding="utf-8-sig").splitlines():
         line = raw_line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
@@ -155,14 +155,24 @@ class ComposioToolClient:
         api_key, user_id = load_composio_config(env=env, env_path=env_path)
         return cls(api_key=api_key, user_id=user_id, version=version)
 
+    def _resolve_version(self, tool_slug: str) -> str:
+        """Turn "latest" into a concrete version; the SDK refuses to execute "latest"."""
+        if self._version == "latest":
+            found = self._sdk.tools.get_raw_composio_tool_by_slug(tool_slug).version
+            if not isinstance(found, str) or not found or found == "latest":
+                raise RuntimeError(f"No concrete version reported for {tool_slug}")
+            self._version = found
+        return self._version
+
     def execute_read(self, tool_slug: str, arguments: Mapping[str, Any]) -> Any:
         enforce_read_only_tool(tool_slug)
         try:
+            version = self._resolve_version(tool_slug)
             result = self._sdk.tools.execute(
                 slug=tool_slug,
                 arguments=dict(arguments),
                 user_id=self._user_id,
-                version=self._version,
+                version=version,
             )
         except Exception as exc:
             raise RuntimeError(
