@@ -14,6 +14,14 @@ from receipts.snapshot import Snapshot
 Verdict = Literal["verified", "contradicted", "cannot_tell"]
 
 
+def _claim_collection(claim: Claim) -> str | None:
+    if isinstance(claim, EmailSentClaim):
+        return "emails"
+    if isinstance(claim, IssueCreatedClaim):
+        return "issues"
+    return None
+
+
 def _verified_observation(claim: Claim) -> str:
     if isinstance(claim, EmailSentClaim):
         return "Observed matching email record in the Sent folder."
@@ -51,6 +59,36 @@ def build_receipt(
                 admitted=False,
                 failed_cases=["missing_data"],
                 error="Missing claim, before snapshot, or after snapshot",
+            ).to_dict(),
+            "unclaimed_changes": unclaimed,
+            "warnings": [],
+        }
+
+    claim_col = _claim_collection(claim)
+    if claim_col is not None and (
+        not before.has_collection(claim_col) or not after.has_collection(claim_col)
+    ):
+        missing_in = [
+            side
+            for side, snap in (("before", before), ("after", after))
+            if not snap.has_collection(claim_col)
+        ]
+        unclaimed = [
+            c.to_dict() for c in find_unclaimed_changes(before, after, tool_log, ())
+        ]
+        return {
+            "verdict": "cannot_tell",
+            "observation": (
+                f"Collection {claim_col!r} missing from {', '.join(missing_in)} snapshot; "
+                "cannot determine outcome."
+            ),
+            "claim": claim.to_dict(),
+            "matched_record_ids": [],
+            "snapshot_hashes": snapshot_hashes,
+            "gate_result": GateResult(
+                admitted=False,
+                failed_cases=["missing_collection"],
+                error=f"Missing collection {claim_col!r} in {', '.join(missing_in)}",
             ).to_dict(),
             "unclaimed_changes": unclaimed,
             "warnings": [],

@@ -185,6 +185,33 @@ def test_verify_returns_cannot_tell_for_invalid_rejected_or_missing_data():
     assert r_missing["snapshot_hashes"]["after"] is None
 
 
+def test_verify_returns_cannot_tell_when_claim_collection_missing():
+    from receipts import Snapshot
+
+    claim = email_sent("a@x.com", "Q4 report")
+    check = _valid_email_check("a@x.com", "Q4 report")
+
+    full = Snapshot(
+        source="test",
+        taken_at="2026-12-23T00:00:00Z",
+        collections={"emails": [], "issues": []},
+    )
+    missing_emails = Snapshot(
+        source="test",
+        taken_at="2026-12-23T00:01:00Z",
+        collections={"issues": []},
+    )
+
+    r_after = json.loads(verify(claim, check, full, missing_emails, []))
+    assert r_after["verdict"] == "cannot_tell"
+    assert r_after["matched_record_ids"] == []
+    assert r_after["warnings"] == []
+
+    r_before = json.loads(verify(claim, check, missing_emails, full, []))
+    assert r_before["verdict"] == "cannot_tell"
+    assert r_before["matched_record_ids"] == []
+
+
 def test_demo_output_and_cli():
     output = run_demo()
     assert '"verdict": "contradicted"' in output

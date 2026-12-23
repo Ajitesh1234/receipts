@@ -83,6 +83,8 @@ def diff(before: Snapshot, after: Snapshot) -> SnapshotDiff:
     changed: list[StateChange] = []
 
     for col in sorted(COLLECTION_FIELDS):
+        if not (before.has_collection(col) and after.has_collection(col)):
+            continue
         before_map = before.by_id(col)
         after_map = after.by_id(col)
 

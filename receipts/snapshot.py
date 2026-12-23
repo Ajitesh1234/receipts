@@ -92,15 +92,18 @@ class Snapshot:
                 copied_records.append(deepcopy(rec))
             normalized[col] = copied_records
 
-        for col in COLLECTION_FIELDS:
-            normalized.setdefault(col, [])
-
         object.__setattr__(self, "collections", normalized)
+
+    def has_collection(self, collection: str) -> bool:
+        """Return True if the snapshot explicitly includes the given collection."""
+        return collection in self.collections
 
     def records(self, collection: str) -> list[dict[str, Any]]:
         """Return records in the given collection."""
         if collection not in COLLECTION_FIELDS:
             raise ValueError(f"Unknown collection: {collection!r}")
+        if collection not in self.collections:
+            raise KeyError(f"Collection {collection!r} missing from snapshot")
         return self.collections[collection]
 
     def by_id(self, collection: str) -> dict[str, dict[str, Any]]:
@@ -113,7 +116,7 @@ class Snapshot:
             "source": self.source,
             "taken_at": self.taken_at,
         }
-        for col in sorted(COLLECTION_FIELDS):
+        for col in sorted(self.collections):
             data[col] = deepcopy(self.collections[col])
         return data
 

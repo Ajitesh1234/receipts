@@ -33,6 +33,18 @@ def test_snapshot_rejects_unknown_field_and_collection():
         Snapshot(source="test", taken_at="2026-12-23T00:00:00Z", collections={"notes": []})
 
 
+def test_snapshot_does_not_fill_missing_collection_with_empty_list():
+    snap = Snapshot(
+        source="test",
+        taken_at="2026-12-23T00:00:00Z",
+        collections={"issues": []},
+    )
+    assert "emails" not in snap.collections
+    assert "emails" not in snap.to_dict()
+    with pytest.raises(KeyError, match="emails"):
+        snap.records("emails")
+
+
 def test_exists_scopes_and_contains_ci():
     before = _snap(
         emails=[
