@@ -23,6 +23,7 @@ class CheckResult:
 
     passed: bool
     matched_ids: list[str]
+    matched_records: list[tuple[str, str]] = ()  # type: ignore[assignment]
 
 
 def _is_non_bool_int(value: Any) -> bool:
@@ -206,18 +207,35 @@ def _dedupe_ids(id_lists: list[list[str]]) -> list[str]:
     return out
 
 
+def _dedupe_records(record_lists: list[list[tuple[str, str]]]) -> list[tuple[str, str]]:
+    seen: set[tuple[str, str]] = set()
+    out: list[tuple[str, str]] = []
+    for recs in record_lists:
+        for item in recs:
+            if item not in seen:
+                seen.add(item)
+                out.append(item)
+    return out
+
+
 def _eval_node(check: dict[str, Any], before: Snapshot, after: Snapshot) -> CheckResult:
     op = check["op"]
 
     if op == "exists":
+        col = check["collection"]
         matched = _select_scoped_records(
-            check["collection"], check["scope"], check["where"], before, after
+            col, check["scope"], check["where"], before, after
         )
-        return CheckResult(passed=len(matched) > 0, matched_ids=[r["id"] for r in matched])
+        return CheckResult(
+            passed=len(matched) > 0,
+            matched_ids=[r["id"] for r in matched],
+            matched_records=[(col, r["id"]) for r in matched],
+        )
 
     if op == "count":
+        col = check["collection"]
         matched = _select_scoped_records(
-            check["collection"], check["scope"], check["where"], before, after
+            col, check["scope"], check["where"], before, after
         )
         n = len(matched)
         if "eq" in check:
@@ -229,18 +247,21 @@ def _eval_node(check: dict[str, Any], before: Snapshot, after: Snapshot) -> Chec
         return CheckResult(
             passed=passed,
             matched_ids=[r["id"] for r in matched] if passed else [],
+            matched_records=[(col, r["id"]) for r in matched] if passed else [],
         )
 
     if op == "all":
+        col = check["collection"]
         matched = _select_scoped_records(
-            check["collection"], check["scope"], check["where"], before, after
+            col, check["scope"], check["where"], before, after
         )
         if not matched:
-            return CheckResult(passed=False, matched_ids=[])
+            return CheckResult(passed=False, matched_ids=[], matched_records=[])
         passed = all(_matches_all(r, check["require"]) for r in matched)
         return CheckResult(
             passed=passed,
             matched_ids=[r["id"] for r in matched] if passed else [],
+            matched_records=[(col, r["id"]) for r in matched] if passed else [],
         )
 
     if op == "and":
@@ -249,6 +270,7 @@ def _eval_node(check: dict[str, Any], before: Snapshot, after: Snapshot) -> Chec
         return CheckResult(
             passed=passed,
             matched_ids=_dedupe_ids([r.matched_ids for r in results]) if passed else [],
+            matched_records=_dedupe_records([list(r.matched_records) for r in results]) if passed else [],
         )
 
     if op == "or":
@@ -257,11 +279,12 @@ def _eval_node(check: dict[str, Any], before: Snapshot, after: Snapshot) -> Chec
         return CheckResult(
             passed=passed,
             matched_ids=_dedupe_ids([r.matched_ids for r in results if r.passed]),
+            matched_records=_dedupe_records([list(r.matched_records) for r in results if r.passed]),
         )
 
     # op == "not"
     inner = _eval_node(check["check"], before, after)
-    return CheckResult(passed=not inner.passed, matched_ids=[])
+    return CheckResult(passed=not inner.passed, matched_ids=[], matched_records=[])
 
 
 def evaluate_check(check: Any, before: Snapshot, after: Snapshot) -> CheckResult:
