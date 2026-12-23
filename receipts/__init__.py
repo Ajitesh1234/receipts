@@ -20,6 +20,8 @@ from receipts.diff import (
 from receipts.gate import GateResult, gate
 from receipts.interpreter import CheckError, CheckResult, evaluate, evaluate_check
 from receipts.snapshot import COLLECTION_FIELDS, EMAIL_FOLDERS, Snapshot
+from receipts.sources import InMemorySnapshotSource, SnapshotSource
+from receipts.verify import build_receipt, verify
 
 __all__ = [
     "AnnotatedChange",
@@ -30,12 +32,15 @@ __all__ = [
     "EMAIL_FOLDERS",
     "EmailSentClaim",
     "GateResult",
+    "InMemorySnapshotSource",
     "IssueCreatedClaim",
     "Snapshot",
     "SnapshotDiff",
+    "SnapshotSource",
     "StateChange",
     "TestCase",
     "annotate_changes",
+    "build_receipt",
     "build_test_cases",
     "diff",
     "email_sent",
@@ -44,4 +49,5 @@ __all__ = [
     "find_unclaimed_changes",
     "gate",
     "issue_created",
+    "verify",
 ]

@@ -1,0 +1,165 @@
+"""Unit tests for SnapshotSource, verify receipts, and CLI demo."""
+
+import json
+import subprocess
+import sys
+
+from receipts import (
+    InMemorySnapshotSource,
+    email_sent,
+    verify,
+)
+from receipts.demo import run_demo
+
+
+def _valid_email_check(to: str, subj: str) -> dict:
+    return {
+        "op": "exists",
+        "collection": "emails",
+        "scope": "became_true",
+        "where": [
+            {"field": "folder", "is": "eq", "value": "sent"},
+            {"field": "to", "is": "contains_ci", "value": to},
+            {"field": "subject", "is": "contains", "value": subj},
+        ],
+    }
+
+
+def test_in_memory_snapshot_source_captures_isolated_snapshots():
+    ts = iter(["2026-12-23T00:00:00Z", "2026-12-23T00:01:00Z"])
+    src = InMemorySnapshotSource(clock=lambda: next(ts))
+    before = src.take_snapshot()
+    src.add_email(
+        {
+            "id": "e1",
+            "folder": "sent",
+            "to": ["a@x.com"],
+            "cc": [],
+            "subject": "Hello",
+            "labels": [],
+        }
+    )
+    after = src.take_snapshot()
+
+    assert before.records("emails") == []
+    assert len(after.records("emails")) == 1
+    assert before.canonical_hash() != after.canonical_hash()
+
+
+def test_verify_returns_verified_and_unclaimed_changes():
+    src = InMemorySnapshotSource()
+    before = src.take_snapshot()
+    src.add_email(
+        {
+            "id": "e1",
+            "folder": "sent",
+            "to": ["A@X.COM"],
+            "cc": [],
+            "subject": "Update: Q4 report",
+            "labels": [],
+        }
+    )
+    src.add_issue(
+        {
+            "id": "i9",
+            "repo": "acme/app",
+            "title": "Unrelated side effect",
+            "state": "open",
+            "labels": [],
+        }
+    )
+    after = src.take_snapshot()
+
+    claim = email_sent("a@x.com", "Q4 report")
+    check = _valid_email_check("a@x.com", "Q4 report")
+    tool_log = [
+        {"time": "t1", "tool": "mail.send", "record_id": "e1", "action": "send"}
+    ]
+
+    receipt = json.loads(verify(claim, check, before, after, tool_log))
+    assert receipt["verdict"] == "verified"
+    assert "Sent folder" in receipt["observation"]
+    assert "received" not in receipt["observation"].lower()
+    assert receipt["matched_record_ids"] == ["e1"]
+    assert receipt["snapshot_hashes"] == {
+        "before": before.canonical_hash(),
+        "after": after.canonical_hash(),
+    }
+    assert receipt["gate_result"]["admitted"] is True
+    assert len(receipt["unclaimed_changes"]) == 1
+    assert receipt["unclaimed_changes"][0]["record_id"] == "i9"
+    assert receipt["unclaimed_changes"][0]["attribution"] == "no_matching_agent_call"
+
+
+def test_verify_returns_contradicted_when_left_as_draft():
+    src = InMemorySnapshotSource()
+    before = src.take_snapshot()
+    src.add_email(
+        {
+            "id": "e1",
+            "folder": "draft",
+            "to": ["a@x.com"],
+            "cc": [],
+            "subject": "Q4 report",
+            "labels": [],
+        }
+    )
+    after = src.take_snapshot()
+
+    claim = email_sent("a@x.com", "Q4 report")
+    check = _valid_email_check("a@x.com", "Q4 report")
+    receipt = json.loads(verify(claim, check, before, after, []))
+    assert receipt["verdict"] == "contradicted"
+    assert receipt["matched_record_ids"] == []
+    assert len(receipt["unclaimed_changes"]) == 1
+    assert receipt["unclaimed_changes"][0]["record_id"] == "e1"
+
+
+def test_verify_returns_cannot_tell_for_invalid_rejected_or_missing_data():
+    src = InMemorySnapshotSource()
+    before = src.take_snapshot()
+    after = src.take_snapshot()
+    claim = email_sent("a@x.com", "Q4 report")
+
+    # Invalid check
+    r_invalid = json.loads(verify(claim, {"op": "bogus"}, before, after, []))
+    assert r_invalid["verdict"] == "cannot_tell"
+    assert r_invalid["gate_result"]["admitted"] is False
+
+    # Rejected check (missing subject)
+    r_rejected = json.loads(
+        verify(
+            claim,
+            {
+                "op": "exists",
+                "collection": "emails",
+                "scope": "any_after",
+                "where": [{"field": "folder", "is": "eq", "value": "sent"}],
+            },
+            before,
+            after,
+            [],
+        )
+    )
+    assert r_rejected["verdict"] == "cannot_tell"
+    assert r_rejected["gate_result"]["admitted"] is False
+
+    # Missing snapshot
+    r_missing = json.loads(verify(claim, _valid_email_check("a@x.com", "Q4 report"), before, None, []))
+    assert r_missing["verdict"] == "cannot_tell"
+    assert r_missing["snapshot_hashes"]["after"] is None
+
+
+def test_demo_output_and_cli():
+    output = run_demo()
+    assert '"verdict": "contradicted"' in output
+    assert '"verdict": "verified"' in output
+
+    proc = subprocess.run(
+        [sys.executable, "-m", "receipts", "demo"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert '"verdict": "contradicted"' in proc.stdout
+    assert '"verdict": "verified"' in proc.stdout
