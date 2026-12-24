@@ -46,6 +46,14 @@ python -m receipts request-eval --system judge-transcript --limit 5
 python -m receipts request-eval --system judge-state --limit 5
 ```
 
+### Injected faults
+Recorded transcripts and state always agree, so faults are injected into the end state of runs that ended correctly: nothing saved, half saved, wrong value, extra change. The transcript is unchanged, so a transcript judge cannot see them by construction. They are labelled, and reported apart from natural failures.
+
+```bash
+python -m receipts ceiling --injected
+python -m receipts request-eval --injected --limit 5
+```
+
 Product data for the request check is in `bench/data/tau2_retail_products.json`.
 
 ## Limitations

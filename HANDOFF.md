@@ -18,6 +18,7 @@
 - **Ceiling on dev:** 44/44 with answer-key facts (upper limit only). Held-out runs not used.
 - **When credits work:** confirm the model ID, `vacuity --n 5`, `request-eval --limit 5`, then full dev with and without `--user-only`.
 - **Baselines:** `judge.py` has a transcript judge and a state-aware judge, scored by the same loop as Receipts.
+- **Injected faults:** `faults.py`, 424 runs from the dev split. Report them apart from natural failures. The fair rival there is the state judge.
 
 ## Composio SDK Reference (Milestone 2)
 - **Package & Version:** `composio` (`0.37.0` latest stable on PyPI; legacy `composio-core` deprecated).

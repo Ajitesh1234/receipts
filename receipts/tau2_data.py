@@ -45,6 +45,7 @@ class Run:
     before: Snapshot
     after: Snapshot
     truth: Truth
+    fault: str | None = None    # set when a fault was injected into the end state
 
 
 def _run(row: dict[str, Any]) -> Run:

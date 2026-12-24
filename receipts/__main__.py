@@ -17,6 +17,7 @@ from receipts.live_github import run_live_github
 from receipts.live_gmail import run_live_gmail
 from receipts.model_client import ModelError, RecordingModelClient, TokenFactoryClient
 from receipts.ceiling import ceiling
+from receipts.faults import injected_runs
 from receipts.judge import PROMPT_VERSION as JUDGE_PROMPT, judge_system
 from receipts.request_compiler import PROMPT_VERSION as REQUEST_PROMPT
 from receipts.request_eval import evaluate, receipts_system
@@ -40,7 +41,13 @@ def run_compile(task: str, report: str) -> int:
 SYSTEMS = ("receipts", "judge-transcript", "judge-state")
 
 
-def run_request_eval(system: str, limit: int, include_agent: bool) -> int:
+def eval_runs(injected: bool) -> list:
+    """Dev runs only: the natural ones, or the same runs with faults injected."""
+    runs = load_runs()
+    return injected_runs(runs, load_products()) if injected else runs
+
+
+def run_request_eval(system: str, limit: int, include_agent: bool, injected: bool) -> int:
     """Score one system on dev runs. Held-out runs stay untouched."""
     try:
         client = TokenFactoryClient.from_env()
@@ -48,6 +55,8 @@ def run_request_eval(system: str, limit: int, include_agent: bool) -> int:
         print(f"Could not start: {exc}")
         return 2
     name = system if include_agent or system != "receipts" else "receipts-user-only"
+    if injected:
+        name += "-injected"
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     path = Path("recordings") / f"{name}-{stamp}.jsonl"
     model = RecordingModelClient(client, path)
@@ -58,7 +67,7 @@ def run_request_eval(system: str, limit: int, include_agent: bool) -> int:
     else:
         decide = judge_system(products, model, system == "judge-state")
         prompt = JUDGE_PROMPT
-    counts = evaluate(load_runs()[:limit], decide, results=path.with_suffix(".verdicts.jsonl"))
+    counts = evaluate(eval_runs(injected)[:limit], decide, results=path.with_suffix(".verdicts.jsonl"))
     print(f"system {name}, prompt {prompt}")
     for key, count in counts.items():
         print(f"{key:<22}{count:>8}")
@@ -102,20 +111,22 @@ def main(argv: list[str] | None = None) -> int:
     tau = subparsers.add_parser("tau2", help="Count how recorded tau2 retail runs failed")
     tau.add_argument("--split", choices=["dev", "heldout", "all"], default="dev")
 
-    subparsers.add_parser("ceiling", help="Request check with perfect facts, on dev runs")
+    top = subparsers.add_parser("ceiling", help="Request check with perfect facts, on dev runs")
+    top.add_argument("--injected", action="store_true", help="Use runs with injected faults")
     req = subparsers.add_parser("request-eval", help="Score a system on dev runs")
     req.add_argument("--system", choices=SYSTEMS, default="receipts")
     req.add_argument("--limit", type=int, default=5, help="How many dev runs")
+    req.add_argument("--injected", action="store_true", help="Use runs with injected faults")
     req.add_argument("--user-only", action="store_true", help="Hide the agent's messages from receipts")
 
     args = parser.parse_args(argv)
     if args.command == "ceiling":
-        for name, value in ceiling(load_runs()).items():
+        for name, value in ceiling(eval_runs(args.injected)).items():
             if not name.endswith("_ids"):
                 print(f"{name:<18}{value:>5}")
         return 0
     if args.command == "request-eval":
-        return run_request_eval(args.system, args.limit, not args.user_only)
+        return run_request_eval(args.system, args.limit, not args.user_only, args.injected)
     if args.command == "tau2":
         for name, count in failure_summary(load_runs(split=args.split)).items():
             print(f"{name:<34}{count:>4}")

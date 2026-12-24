@@ -64,7 +64,7 @@ def evaluate(
         failures = 0
         out(f"[{number}/{len(runs)}] task {run.task_id}: {verdict}")
         if results is not None:
-            row = {"run_id": run.run_id, "task_id": run.task_id,
+            row = {"run_id": run.run_id, "task_id": run.task_id, "fault": run.fault,
                    "state_ok": run.truth.state_ok, "verdict": verdict}
             results.parent.mkdir(parents=True, exist_ok=True)
             with results.open("a", encoding="utf-8") as handle:
@@ -79,4 +79,9 @@ def evaluate(
             counts["false_alarm" if run.truth.state_ok else "caught"] += 1
         elif not run.truth.state_ok:
             counts["false_verified"] += 1
+        if run.fault:
+            counts.setdefault(f"seen_{run.fault}", 0)
+            counts.setdefault(f"caught_{run.fault}", 0)
+            counts[f"seen_{run.fault}"] += 1
+            counts[f"caught_{run.fault}"] += verdict == "contradicted"
     return counts
