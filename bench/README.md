@@ -7,6 +7,7 @@
 - Source file: `data/tau2/results/final/gpt-4.1-2025-04-14_retail_default_gpt-4.1-2025-04-14_4trials.json`
 - tau2-bench commit used to replay: `9daa383`
 - The export stops if any replayed run disagrees with the recorded end-state result.
+- `data/tau2_retail_products.json` is the shop's product list before any run.
 - Records kept: the users a conversation mentions, their orders, and anything the run changed.
 
 To rebuild (Python 3.12 or 3.13; 3.13 also needs `audioop-lts`):

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import json
+from pathlib import Path
 import sys
 
 from receipts.compiler import CompileError, compile_claims
@@ -13,8 +15,10 @@ from receipts.github_source import DEFAULT_TESTBED_REPO
 from receipts.live import run_live
 from receipts.live_github import run_live_github
 from receipts.live_gmail import run_live_gmail
-from receipts.model_client import ModelError, TokenFactoryClient
-from receipts.tau2_data import failure_summary, load_runs
+from receipts.model_client import ModelError, RecordingModelClient, TokenFactoryClient
+from receipts.ceiling import ceiling
+from receipts.request_eval import evaluate_requests
+from receipts.tau2_data import failure_summary, load_products, load_runs
 from receipts.vacuity import run_vacuity
 
 
@@ -29,6 +33,21 @@ def run_compile(task: str, report: str) -> int:
     claims = [claim.to_dict() for claim in result.claims]
     print(json.dumps({"claims": claims, "unsupported": result.unsupported}, indent=2))
     return 0
+
+
+def run_request_eval(limit: int, include_agent: bool) -> int:
+    """Score the request check on dev runs. Held-out runs stay untouched."""
+    try:
+        client = TokenFactoryClient.from_env()
+    except ConfigError as exc:
+        print(f"Could not start: {exc}")
+        return 2
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    model = RecordingModelClient(client, Path("recordings") / f"request-{stamp}.jsonl")
+    counts = evaluate_requests(load_runs()[:limit], load_products(), model, include_agent)
+    for name, count in counts.items():
+        print(f"{name:<22}{count:>8}")
+    return 0 if counts["no_reply"] == 0 else 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -68,7 +87,19 @@ def main(argv: list[str] | None = None) -> int:
     tau = subparsers.add_parser("tau2", help="Count how recorded tau2 retail runs failed")
     tau.add_argument("--split", choices=["dev", "heldout", "all"], default="dev")
 
+    subparsers.add_parser("ceiling", help="Request check with perfect facts, on dev runs")
+    req = subparsers.add_parser("request-eval", help="Score the request check with the model")
+    req.add_argument("--limit", type=int, default=5, help="How many dev runs")
+    req.add_argument("--user-only", action="store_true", help="Hide the agent's messages")
+
     args = parser.parse_args(argv)
+    if args.command == "ceiling":
+        for name, value in ceiling(load_runs()).items():
+            if not name.endswith("_ids"):
+                print(f"{name:<18}{value:>5}")
+        return 0
+    if args.command == "request-eval":
+        return run_request_eval(args.limit, not args.user_only)
     if args.command == "tau2":
         for name, count in failure_summary(load_runs(split=args.split)).items():
             print(f"{name:<34}{count:>4}")

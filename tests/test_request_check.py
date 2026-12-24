@@ -1,0 +1,150 @@
+import json
+
+import pytest
+
+from receipts import Snapshot
+from receipts.ceiling import answer_key_facts, ceiling
+from receipts.compiler import CompileError
+from receipts.model_client import FakeModelClient, ModelError
+from receipts.request_check import Fact, check_request
+from receipts.request_compiler import build_request_messages, compile_request
+from receipts.request_eval import evaluate_requests
+from receipts.tau2_data import load_products, load_runs
+
+PAID = {"transaction_type": "payment", "amount": 10.0, "payment_method_id": "card_1"}
+
+
+def _order(**changes):
+    order = {"id": "#W1", "order_id": "#W1", "user_id": "u1", "status": "pending",
+             "items": [{"item_id": "i1", "product_id": "p1", "name": "Lamp",
+                        "price": 10.0, "options": {}}],
+             "payment_history": [PAID], "address.city": "Pune"}
+    order.update(changes)
+    return order
+
+
+def _state(*orders):
+    return Snapshot("t", "t", {"orders": list(orders), "users": []})
+
+
+def _fact(field, value, record="#W1"):
+    return Fact("orders", record, field, value)
+
+
+BEFORE = _state(_order())
+CANCEL = [_fact("status", "cancelled"), _fact("cancel_reason", "no longer needed")]
+REFUND = {**PAID, "transaction_type": "refund"}
+CANCELLED = _state(_order(status="cancelled", cancel_reason="no longer needed",
+                          payment_history=[PAID, REFUND]))
+MOVED = _state(_order(**{"address.city": "Delhi"}))
+
+
+def test_asked_and_done_is_verified_and_side_effects_are_listed():
+    receipt = check_request(CANCEL, BEFORE, CANCELLED)
+    assert receipt["verdict"] == "verified"
+    assert receipt["side_effects"] == [
+        {"collection": "orders", "id": "#W1", "field": "payment_history"}]
+
+
+def test_cancelling_when_a_change_was_asked_is_contradicted():
+    receipt = check_request([_fact("address.city", "Delhi")], BEFORE, CANCELLED)
+    assert receipt["verdict"] == "contradicted"
+    assert [e["field"] for e in receipt["not_met"]] == ["address.city"]
+    assert {e["field"] for e in receipt["unexpected"]} == {"status", "cancel_reason"}
+
+
+def test_nothing_done_is_contradicted_and_nothing_asked_is_cannot_tell():
+    assert check_request(CANCEL, BEFORE, BEFORE)["verdict"] == "contradicted"
+    for facts in ([], [_fact("status", "pending")]):
+        assert check_request(facts, BEFORE, BEFORE)["verdict"] == "cannot_tell"
+    assert check_request([], BEFORE, MOVED)["verdict"] == "contradicted"
+
+
+def test_refund_to_the_wrong_method_is_seen_when_asked():
+    paid_by_gift = {**REFUND, "payment_method_id": "gift_9"}
+    after = _state(_order(payment_history=[PAID, paid_by_gift]))
+    assert check_request([_fact("new_payment_method", "card_1")], BEFORE, after)[
+        "verdict"] == "contradicted"
+    assert check_request([_fact("new_payment_method", "gift_9")], BEFORE, after)[
+        "verdict"] == "verified"
+
+
+@pytest.mark.parametrize(
+    "facts",
+    [
+        None,
+        [_fact("status", "cancelled", record="#W9")],
+        [_fact("payment_history", "x")],
+        [_fact("colour", "red")],
+        [_fact("status", 3)],
+        [_fact("status", "cancelled"), _fact("status", "pending")],
+    ],
+)
+def test_facts_that_cannot_be_compared_give_cannot_tell(facts):
+    assert check_request(facts, BEFORE, CANCELLED)["verdict"] == "cannot_tell"
+
+
+def test_unclear_request_gives_cannot_tell_but_still_shows_differences():
+    receipt = check_request([], BEFORE, MOVED, unclear=["which order?"])
+    assert receipt["verdict"] == "cannot_tell" and receipt["unexpected"]
+
+
+TALK = [{"role": "user", "text": "Cancel #W1, I no longer need it."},
+        {"role": "assistant", "tool": "cancel_pending_order", "arguments": {"x": "SECRETCALL"}},
+        {"role": "assistant", "text": "Done, AGENTWORDS."}]
+PRODUCTS = {"p1": {"name": "Lamp", "variants": {}}, "p2": {"name": "Unrelated", "variants": {}}}
+
+
+def _compiles(payload, **kwargs):
+    model = FakeModelClient(lambda m: json.dumps(payload))
+    return compile_request(TALK, BEFORE, PRODUCTS, model, **kwargs)
+
+
+def test_compiler_never_sees_tool_calls_and_can_drop_the_agent():
+    text = build_request_messages(TALK, BEFORE, PRODUCTS)[1]["content"]
+    assert "SECRETCALL" not in text and "Unrelated" not in text and "AGENTWORDS" in text
+    text = build_request_messages(TALK, BEFORE, PRODUCTS, include_agent=False)[1]["content"]
+    assert "AGENTWORDS" not in text
+
+
+def test_compiler_returns_facts_and_refuses_invented_values():
+    row = {"collection": "orders", "id": "#W1", "field": "status", "value": "cancelled"}
+    assert _compiles({"facts": [row]}).facts == [_fact("status", "cancelled")]
+    for bad in (
+        {**row, "field": "address.city", "value": "Atlantis"},
+        {**row, "id": "#W9"},
+        {**row, "extra": 1},
+        {**row, "id": ["#W1"]},
+    ):
+        with pytest.raises(CompileError):
+            _compiles({"facts": [bad]})
+
+
+def test_evaluation_counts_and_stops_when_the_model_is_down():
+    runs, products = load_runs()[:6], load_products()
+    lines = []
+    empty = FakeModelClient(lambda m: '{"facts": []}')
+    counts = evaluate_requests(runs, products, empty, out=lines.append)
+    assert counts["scored"] == 6 and counts["false_verified"] == 0
+
+    def down(messages):
+        raise ModelError("HTTP 402")
+
+    counts = evaluate_requests(runs, products, FakeModelClient(down), out=lines.append)
+    assert (counts["scored"], counts["no_reply"]) == (0, 3)
+
+
+def test_ceiling_on_dev_runs():
+    result = ceiling(load_runs())
+    assert (result["wrong_end_state"], result["caught"]) == (44, 44)
+    assert (result["right_end_state"], result["false_alarms"]) == (156, 0)
+
+
+def test_every_item_an_answer_needs_is_in_the_prompt():
+    # If the right item id were missing, no model could state the fact.
+    products = load_products()
+    for run in load_runs():
+        text = build_request_messages(run.conversation, run.before, products)[1]["content"]
+        for fact in answer_key_facts(run):
+            if fact.field in ("item_ids", "exchange_new_items"):
+                assert all(f'"{item}"' in text for item in fact.value), run.run_id

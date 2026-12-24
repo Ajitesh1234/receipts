@@ -8,6 +8,7 @@ not need tau2: it reads the file written here. See bench/README.md.
 
 import gzip
 import json
+from pathlib import Path
 import sys
 
 from loguru import logger
@@ -147,6 +148,15 @@ def export(results_path, out_path):
                 "expected": expected,
             },
         }, sort_keys=True))
+
+    catalogue = {
+        pid: {"name": product["name"], "variants": {
+            vid: {k: v[k] for k in ("options", "price", "available")}
+            for vid, v in product["variants"].items()}}
+        for pid, product in base["products"].items()
+    }
+    products = Path(out_path).with_name("tau2_retail_products.json")
+    products.write_text(json.dumps(catalogue, sort_keys=True) + "\n", encoding="utf-8")
 
     with open(out_path, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as packed:
         packed.write(("\n".join(lines) + "\n").encode("utf-8"))

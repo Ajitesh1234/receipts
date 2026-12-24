@@ -14,8 +14,10 @@
 - **Gate shape rules (24 Dec):** it had also admitted reads of another app, large counts, `not(and(not, not))`, extra `or` branches and claims split across records. All are now rejected, `or` is refused outright, and one condition must prove the claim on its own.
 - **AI parts:** `model_client.py`, `compiler.py`, `writer.py`, `vacuity.py`. Fake model only; no real Token Factory call yet.
 - **tau2 data (24 Dec):** 456 retail runs in `bench/data`, split by task into dev and held-out. Design against dev only.
-- **Next:** check design for claims with no template, on the tau2 dev split.
-- **When credits work:** confirm the model ID once credits work, then `vacuity --n 5`, then `--n 50`.
+- **Headline changed (24 Dec):** on tau2 dev runs the agent mostly did the wrong thing and said so. The request check (`request_check.py`, `request_compiler.py`) is now the headline; claim checks stay alongside.
+- **Ceiling on dev:** 44/44 with answer-key facts (upper limit only). Held-out runs not used.
+- **When credits work:** confirm the model ID, `vacuity --n 5`, `request-eval --limit 5`, then full dev with and without `--user-only`.
+- **Next:** LLM-judge baseline on the same dev runs.
 
 ## Composio SDK Reference (Milestone 2)
 - **Package & Version:** `composio` (`0.37.0` latest stable on PyPI; legacy `composio-core` deprecated).

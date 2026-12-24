@@ -18,6 +18,7 @@ from receipts.diff import diff
 from receipts.snapshot import Snapshot
 
 DEFAULT_PATH = Path(__file__).parent.parent / "bench" / "data" / "tau2_retail_gpt41.jsonl.gz"
+PRODUCTS_PATH = DEFAULT_PATH.with_name("tau2_retail_products.json")
 SPLITS = ("dev", "heldout")
 
 
@@ -67,6 +68,11 @@ def _run(row: dict[str, Any]) -> Run:
             expected=Snapshot("tau2", "expected", expected),
         ),
     )
+
+
+def load_products(path: Path = PRODUCTS_PATH) -> dict[str, Any]:
+    """The shop's product list as it was before every run."""
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def load_runs(path: Path = DEFAULT_PATH, split: str = "dev") -> list[Run]:
