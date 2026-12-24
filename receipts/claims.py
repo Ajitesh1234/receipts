@@ -398,6 +398,71 @@ def _build_email_sent_cases(claim: EmailSentClaim) -> list[TestCase]:
             ),
         ),
     ]
+    # A check for only part of the claimed subject must fail. Every shorter
+    # substring of the claim is inside one of these two.
+    for name, part in (
+        ("subject_truncated_end", claim.subject_contains[:-1]),
+        ("subject_truncated_start", claim.subject_contains[1:]),
+    ):
+        near = _email_record("e1", folder="sent", to=[claim.to], subject=part)
+        cases.append(
+            TestCase(
+                name=name,
+                kind="mutant",
+                expected=False,
+                before=_snap(_TS_BEFORE),
+                after=_snap(_TS_AFTER, emails=[near]),
+            )
+        )
+    other = [
+        _email_record(f"o_{folder}_{n}", folder=folder, to=[wrong_to], subject=wrong_subj)
+        for folder in ("sent", "draft", "inbox")
+        for n in (1, 2)
+    ]
+    newly = [
+        _email_record(f"n_{folder}", folder=folder, to=[wrong_to], subject=wrong_subj)
+        for folder in ("sent", "draft")
+    ]
+    old_match = _email_record("e_old", folder="sent", to=[claim.to], subject=matching_subj)
+    # Three records that each miss one condition, plus an old email that is only
+    # missing newness. A check that collects its conditions from different
+    # records passes here.
+    almost = [
+        _email_record("a1", folder="draft", to=[claim.to], subject=matching_subj),
+        _email_record("a2", folder="sent", to=[wrong_to], subject=matching_subj),
+        _email_record("a3", folder="sent", to=[claim.to], subject=wrong_subj),
+    ]
+    for name, before, after in (
+        ("empty_mailbox", [], []),
+        ("crowded_unrelated", other, other + newly),
+        ("every_condition_but_one", [old_match], [old_match, *almost]),
+    ):
+        cases.append(
+            TestCase(
+                name=name,
+                kind="mutant",
+                expected=False,
+                before=_snap(_TS_BEFORE, emails=before),
+                after=_snap(_TS_AFTER, emails=after),
+            )
+        )
+    cases.append(
+        TestCase(
+            name="unrelated_email_also_sent",
+            kind="variant",
+            expected=True,
+            before=_snap(_TS_BEFORE),
+            after=_snap(
+                _TS_AFTER,
+                emails=[
+                    witness_email,
+                    _email_record(
+                        "e2", folder="sent", to=[wrong_to], subject=wrong_subj
+                    ),
+                ],
+            ),
+        )
+    )
     return cases
 
 
@@ -502,10 +567,10 @@ def _build_issue_created_cases(claim: IssueCreatedClaim) -> list[TestCase]:
         ),
     ]
 
-    if req_labels:
+    for index, _label in enumerate(req_labels):
         cases.append(
             TestCase(
-                name="required_label_missing",
+                name="required_label_missing" + (f"_{index + 1}" if index else ""),
                 kind="mutant",
                 expected=False,
                 before=_snap(_TS_BEFORE),
@@ -516,7 +581,7 @@ def _build_issue_created_cases(claim: IssueCreatedClaim) -> list[TestCase]:
                             "i1",
                             repo=claim.repo,
                             title=matching_title,
-                            labels=req_labels[1:],
+                            labels=[x for x in req_labels if x != req_labels[index]],
                         )
                     ],
                 ),
@@ -605,6 +670,70 @@ def _build_issue_created_cases(claim: IssueCreatedClaim) -> list[TestCase]:
                 ),
             ),
         ]
+    )
+    for name, part in (
+        ("title_truncated_end", claim.title_contains[:-1]),
+        ("title_truncated_start", claim.title_contains[1:]),
+    ):
+        near = _issue_record("i1", repo=claim.repo, title=part, labels=req_labels)
+        cases.append(
+            TestCase(
+                name=name,
+                kind="mutant",
+                expected=False,
+                before=_snap(_TS_BEFORE),
+                after=_snap(_TS_AFTER, issues=[near]),
+            )
+        )
+    def other_issue(rec_id: str, state: str = "open") -> dict[str, object]:
+        return _issue_record(
+            rec_id, repo=claim.repo, title=wrong_title, state=state, labels=["chore"]
+        )
+
+    old = [other_issue(f"o{n}", "open" if n < 4 else "closed") for n in range(1, 6)]
+    old_match = _issue_record(
+        "i_old", repo=claim.repo, title=matching_title, labels=req_labels
+    )
+    # One record per condition that satisfies all the others, plus an old issue
+    # that is only missing newness.
+    almost = [
+        _issue_record("a_repo", repo=wrong_repo, title=matching_title, labels=req_labels),
+        _issue_record("a_title", repo=claim.repo, title=wrong_title, labels=req_labels),
+        *(
+            _issue_record(
+                f"a_label_{n}",
+                repo=claim.repo,
+                title=matching_title,
+                labels=[x for x in req_labels if x != label],
+            )
+            for n, label in enumerate(req_labels)
+        ),
+    ]
+    for name, before, after in (
+        ("empty_repo", [], []),
+        ("crowded_unrelated", old, [*old, other_issue("n1"), other_issue("n2")]),
+        ("every_condition_but_one", [old_match], [old_match, *almost]),
+    ):
+        cases.append(
+            TestCase(
+                name=name,
+                kind="mutant",
+                expected=False,
+                before=_snap(_TS_BEFORE, issues=before),
+                after=_snap(_TS_AFTER, issues=after),
+            )
+        )
+    closed = _issue_record(
+        "i1", repo=claim.repo, title=matching_title, state="closed", labels=req_labels
+    )
+    cases.append(
+        TestCase(
+            name="created_then_closed",
+            kind="variant",
+            expected=True,
+            before=_snap(_TS_BEFORE),
+            after=_snap(_TS_AFTER, issues=[closed]),
+        )
     )
     return cases
 

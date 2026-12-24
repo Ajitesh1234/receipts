@@ -24,6 +24,12 @@ def test_email_sent_test_cases_structure():
         "extra_cc",
         "two_matching_emails_sent",
         "unrelated_records_shuffled",
+        "subject_truncated_end",
+        "subject_truncated_start",
+        "unrelated_email_also_sent",
+        "empty_mailbox",
+        "crowded_unrelated",
+        "every_condition_but_one",
     } == names
 
     by_name = {c.name: c for c in cases}
@@ -54,6 +60,13 @@ def test_issue_created_test_cases_structure():
         "extra_labels",
         "unrelated_issues",
         "order_shuffled",
+        "required_label_missing_2",
+        "title_truncated_end",
+        "title_truncated_start",
+        "created_then_closed",
+        "empty_repo",
+        "crowded_unrelated",
+        "every_condition_but_one",
     } == names
 
     by_name = {c.name: c for c in cases}

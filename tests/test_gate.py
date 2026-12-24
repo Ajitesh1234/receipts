@@ -49,7 +49,7 @@ def test_gate_rejects_invalid_check_with_error():
 
 def test_gate_reports_specific_failed_cases():
     claim = email_sent("a@x.com", "Q4 report")
-    # Missing subject filter: fails wrong_subject and near_miss_pair
+    # Missing subject filter: every wrong-subject case gets through
     check = {
         "op": "exists",
         "collection": "emails",
@@ -61,4 +61,10 @@ def test_gate_reports_specific_failed_cases():
     }
     res = gate(check, claim)
     assert res.admitted is False
-    assert set(res.failed_cases) == {"wrong_subject", "near_miss_pair"}
+    assert set(res.failed_cases) == {
+        "wrong_subject",
+        "near_miss_pair",
+        "subject_truncated_end",
+        "subject_truncated_start",
+        "every_condition_but_one",
+    }

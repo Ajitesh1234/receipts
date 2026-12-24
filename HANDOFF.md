@@ -7,10 +7,13 @@
   - Read-only client and tool allowlist, `GitHubSnapshotSource`, failure handling, offline tests, `python -m receipts live-github`.
   - Fixed: the SDK refuses `version="latest"`, so the client now resolves a concrete version first. A UTF-8 BOM in `.env` is now accepted.
 - **Live check (23 Dec):** `live-github` returned `verified` after a new issue was created by hand, and `contradicted` when none was created.
-- **Gmail source:** `receipts/gmail_source.py` and `live-gmail`, tested offline only. The real response shape of `GMAIL_FETCH_EMAILS` is unverified.
+- **Gmail source:** `receipts/gmail_source.py` and `live-gmail`, confirmed live on 24 Dec.
 - **Live check (24 Dec):** `live-gmail` returned `contradicted` for a saved draft and `verified` after sending it.
-- **Several claims:** `receipts/multi.py` and `live`, tested offline only.
-- **Next:** run `live`, then the Nemotron claim compiler and check writer once Token Factory works.
+- **Several claims:** `receipts/multi.py` and `live`, run live once on 24 Dec.
+- **Gate tightened (24 Dec):** it had admitted checks for part of a subject or title, extra `or` branches on invented values, checks that ignored one label, and checks that failed when another email was also sent. All four are now rejected.
+- **Gate shape rules (24 Dec):** it had also admitted reads of another app, large counts, `not(and(not, not))`, extra `or` branches and claims split across records. All are now rejected, `or` is refused outright, and one condition must prove the claim on its own.
+- **AI parts:** `model_client.py`, `compiler.py`, `writer.py`, `vacuity.py`. Fake model only; no real Token Factory call yet.
+- **Next:** confirm the model ID once credits work, then `vacuity --n 5`, then `--n 50`.
 
 ## Composio SDK Reference (Milestone 2)
 - **Package & Version:** `composio` (`0.37.0` latest stable on PyPI; legacy `composio-core` deprecated).

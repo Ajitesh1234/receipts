@@ -97,7 +97,7 @@ def test_hardcoded_witness_wording_is_rejected():
     [
         (
             "always_true",
-            {
+            {"crowded_unrelated", "empty_mailbox", "every_condition_but_one", "uses_or", "subject_truncated_end", "subject_truncated_start",
                 "nothing_changed",
                 "left_as_draft",
                 "matching_email_only_in_inbox",
@@ -110,7 +110,7 @@ def test_hardcoded_witness_wording_is_rejected():
         ),
         (
             "always_false",
-            {
+            {"unrelated_email_also_sent",
                 "witness",
                 "address_different_case",
                 "subject_different_case",
@@ -122,11 +122,11 @@ def test_hardcoded_witness_wording_is_rejected():
         ),
         (
             "checks_folder_only",
-            {"wrong_recipient", "wrong_subject", "near_miss_pair"},
+            {"crowded_unrelated", "every_condition_but_one", "subject_truncated_end", "subject_truncated_start", "wrong_recipient", "wrong_subject", "near_miss_pair"},
         ),
         (
             "only_checks_no_draft_left",
-            {
+            {"crowded_unrelated", "empty_mailbox", "subject_truncated_end", "subject_truncated_start",
                 "nothing_changed",
                 "matching_email_only_in_inbox",
                 "wrong_recipient",
@@ -138,7 +138,7 @@ def test_hardcoded_witness_wording_is_rejected():
         ),
         (
             "accepts_old_email_any_after",
-            {"already_sent_before", "old_email_gained_label"},
+            {"every_condition_but_one", "already_sent_before", "old_email_gained_label"},
         ),
         (
             "case_sensitive_address",
@@ -146,7 +146,7 @@ def test_hardcoded_witness_wording_is_rejected():
         ),
         (
             "conditions_split_across_two_records",
-            {"near_miss_pair"},
+            {"every_condition_but_one", "near_miss_pair"},
         ),
     ],
 )

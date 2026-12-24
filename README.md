@@ -2,16 +2,30 @@
 
 Receipts verifies whether an AI agent's claimed outcome ("done") matches actual application state read by code, rather than trusting the agent's self-report.
 
-Milestone 1 implements the deterministic check-testing engine (no network, no API keys, no LLM calls):
+The check-testing engine is deterministic and runs offline:
 - Before/after state snapshots (`emails`, `issues`)
 - A safe JSON rule interpreter (`exists`, `count`, `all`, `and`, `or`, `not`)
 - Claim types (`email_sent`, `issue_created`) with witness, mutant, and variant test states
-- A check admission gate (`gate(check, claim)`)
+- A check admission gate (`gate(check, claim)`). It also refuses values the claim did not give, reads of another app, large counts, negated groups, `or`, and evidence split across several conditions
 - State diffing and unclaimed-change detection
 - Receipt generation (`verify`) and CLI demo (`python -m receipts demo`)
 
+## AI parts (Nebius Token Factory)
+A claim compiler reads typed claims out of an agent's report, and a check writer proposes a check for a claim. The writer sees only the claim and the field names. Its output is JSON that our interpreter runs, and it is used only if it passes the gate. Both are tested with a fake model; no real model result has been measured yet.
+
+Set `NEBIUS_API_KEY` and `NEBIUS_MODEL` in `.env`, then:
+
+```bash
+python -m receipts compile --task "..." --report "..."
+python -m receipts vacuity --n 5
+```
+
+Replies are saved under `recordings/`, which git ignores.
+
 ## Limitations
-Passing the gate does not prove a check is correct. The gate only rejects checks that fail the current witness, mutant, and variant test cases; untested edge cases or subtle semantic bugs can still slip through.
+Passing the gate does not prove a check is correct. The gate only rejects checks that fail the current witness, mutant, and variant test cases; untested edge cases or subtle semantic bugs can still slip through. The shape rules close the holes we have found, not every possible one.
+
+The claim compiler can miss a claim, or copy only part of a subject or title, which makes a weaker claim than the agent made. Always read the claim shown in the receipt.
 
 ## Live checks
 `live` checks several claims across both apps in one run; `live-github` and `live-gmail` check one. Each takes a snapshot, wait while you act, take another and print a receipt. They only read, and need `COMPOSIO_API_KEY` and `COMPOSIO_USER_ID` in `.env`. Use test accounts.

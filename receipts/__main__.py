@@ -3,12 +3,31 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 
+from receipts.compiler import CompileError, compile_claims
+from receipts.composio_client import ConfigError
 from receipts.demo import run_demo
+from receipts.github_source import DEFAULT_TESTBED_REPO
 from receipts.live import run_live
 from receipts.live_github import run_live_github
 from receipts.live_gmail import run_live_gmail
+from receipts.model_client import ModelError, TokenFactoryClient
+from receipts.vacuity import run_vacuity
+
+
+def run_compile(task: str, report: str) -> int:
+    """Show the claims the model reads out of an agent report."""
+    try:
+        model = TokenFactoryClient.from_env()
+        result = compile_claims(task, report, DEFAULT_TESTBED_REPO, model)
+    except (ConfigError, ModelError, CompileError) as exc:
+        print(f"Could not compile: {exc}")
+        return 2
+    claims = [claim.to_dict() for claim in result.claims]
+    print(json.dumps({"claims": claims, "unsupported": result.unsupported}, indent=2))
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -38,7 +57,18 @@ def main(argv: list[str] | None = None) -> int:
         help="Claimed new issue (repeatable)",
     )
 
+    comp = subparsers.add_parser("compile", help="Read claims out of an agent report")
+    comp.add_argument("--task", required=True, help="What the agent was asked to do")
+    comp.add_argument("--report", required=True, help="What the agent said it did")
+
+    vac = subparsers.add_parser("vacuity", help="Have the model write checks and test them")
+    vac.add_argument("--n", type=int, default=50, help="How many checks (1-50)")
+
     args = parser.parse_args(argv)
+    if args.command == "compile":
+        return run_compile(args.task, args.report)
+    if args.command == "vacuity":
+        return run_vacuity(args.n)
     if args.command == "demo":
         print(run_demo(), end="")
         return 0
