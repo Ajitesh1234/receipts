@@ -8,7 +8,7 @@ from receipts.compiler import CompileError
 from receipts.model_client import FakeModelClient, ModelError
 from receipts.request_check import Fact, check_request
 from receipts.request_compiler import build_request_messages, compile_request
-from receipts.request_eval import evaluate_requests
+from receipts.request_eval import evaluate, receipts_system
 from receipts.tau2_data import load_products, load_runs
 
 PAID = {"transaction_type": "payment", "amount": 10.0, "payment_method_id": "card_1"}
@@ -124,13 +124,13 @@ def test_evaluation_counts_and_stops_when_the_model_is_down():
     runs, products = load_runs()[:6], load_products()
     lines = []
     empty = FakeModelClient(lambda m: '{"facts": []}')
-    counts = evaluate_requests(runs, products, empty, out=lines.append)
+    counts = evaluate(runs, receipts_system(products, empty), out=lines.append)
     assert counts["scored"] == 6 and counts["false_verified"] == 0
 
     def down(messages):
         raise ModelError("HTTP 402")
 
-    counts = evaluate_requests(runs, products, FakeModelClient(down), out=lines.append)
+    counts = evaluate(runs, receipts_system(products, FakeModelClient(down)), out=lines.append)
     assert (counts["scored"], counts["no_reply"]) == (0, 3)
 
 

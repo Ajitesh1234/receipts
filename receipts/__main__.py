@@ -17,7 +17,9 @@ from receipts.live_github import run_live_github
 from receipts.live_gmail import run_live_gmail
 from receipts.model_client import ModelError, RecordingModelClient, TokenFactoryClient
 from receipts.ceiling import ceiling
-from receipts.request_eval import evaluate_requests
+from receipts.judge import PROMPT_VERSION as JUDGE_PROMPT, judge_system
+from receipts.request_compiler import PROMPT_VERSION as REQUEST_PROMPT
+from receipts.request_eval import evaluate, receipts_system
 from receipts.tau2_data import failure_summary, load_products, load_runs
 from receipts.vacuity import run_vacuity
 
@@ -35,18 +37,31 @@ def run_compile(task: str, report: str) -> int:
     return 0
 
 
-def run_request_eval(limit: int, include_agent: bool) -> int:
-    """Score the request check on dev runs. Held-out runs stay untouched."""
+SYSTEMS = ("receipts", "judge-transcript", "judge-state")
+
+
+def run_request_eval(system: str, limit: int, include_agent: bool) -> int:
+    """Score one system on dev runs. Held-out runs stay untouched."""
     try:
         client = TokenFactoryClient.from_env()
     except ConfigError as exc:
         print(f"Could not start: {exc}")
         return 2
+    name = system if include_agent or system != "receipts" else "receipts-user-only"
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    model = RecordingModelClient(client, Path("recordings") / f"request-{stamp}.jsonl")
-    counts = evaluate_requests(load_runs()[:limit], load_products(), model, include_agent)
-    for name, count in counts.items():
-        print(f"{name:<22}{count:>8}")
+    path = Path("recordings") / f"{name}-{stamp}.jsonl"
+    model = RecordingModelClient(client, path)
+    products = load_products()
+    if system == "receipts":
+        decide = receipts_system(products, model, include_agent)
+        prompt = REQUEST_PROMPT
+    else:
+        decide = judge_system(products, model, system == "judge-state")
+        prompt = JUDGE_PROMPT
+    counts = evaluate(load_runs()[:limit], decide, results=path.with_suffix(".verdicts.jsonl"))
+    print(f"system {name}, prompt {prompt}")
+    for key, count in counts.items():
+        print(f"{key:<22}{count:>8}")
     return 0 if counts["no_reply"] == 0 else 1
 
 
@@ -88,9 +103,10 @@ def main(argv: list[str] | None = None) -> int:
     tau.add_argument("--split", choices=["dev", "heldout", "all"], default="dev")
 
     subparsers.add_parser("ceiling", help="Request check with perfect facts, on dev runs")
-    req = subparsers.add_parser("request-eval", help="Score the request check with the model")
+    req = subparsers.add_parser("request-eval", help="Score a system on dev runs")
+    req.add_argument("--system", choices=SYSTEMS, default="receipts")
     req.add_argument("--limit", type=int, default=5, help="How many dev runs")
-    req.add_argument("--user-only", action="store_true", help="Hide the agent's messages")
+    req.add_argument("--user-only", action="store_true", help="Hide the agent's messages from receipts")
 
     args = parser.parse_args(argv)
     if args.command == "ceiling":
@@ -99,7 +115,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{name:<18}{value:>5}")
         return 0
     if args.command == "request-eval":
-        return run_request_eval(args.limit, not args.user_only)
+        return run_request_eval(args.system, args.limit, not args.user_only)
     if args.command == "tau2":
         for name, count in failure_summary(load_runs(split=args.split)).items():
             print(f"{name:<34}{count:>4}")

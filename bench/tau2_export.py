@@ -64,6 +64,8 @@ def changed_ids(base, other):
 
 
 def conversation(messages):
+    # A reader of the transcript needs to know which calls failed.
+    errors = {m.id: m.content for m in messages if m.role == "tool" and m.error}
     turns = []
     for message in messages:
         if message.role not in ("user", "assistant"):
@@ -71,7 +73,10 @@ def conversation(messages):
         if message.content:
             turns.append({"role": message.role, "text": message.content})
         for call in getattr(message, "tool_calls", None) or []:
-            turns.append({"role": message.role, "tool": call.name, "arguments": call.arguments})
+            turn = {"role": message.role, "tool": call.name, "arguments": call.arguments}
+            if call.id in errors:
+                turn["error"] = str(errors[call.id])[:300]
+            turns.append(turn)
     return turns
 
 

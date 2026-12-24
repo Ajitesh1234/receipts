@@ -39,6 +39,13 @@ With facts taken from the answer key, the comparison catches 44 of 44 wrong end 
 python -m receipts tau2 --split all
 ```
 
+Two plain LLM judges are scored the same way, on the same runs, as baselines: one reads the transcript, one also sees what changed. No scores yet.
+
+```bash
+python -m receipts request-eval --system judge-transcript --limit 5
+python -m receipts request-eval --system judge-state --limit 5
+```
+
 Product data for the request check is in `bench/data/tau2_retail_products.json`.
 
 ## Limitations

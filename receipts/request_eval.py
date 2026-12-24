@@ -2,23 +2,41 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any, Callable
 
 from receipts.compiler import CompileError
-from receipts.model_client import ModelClient, ModelError
+from receipts.judge import JudgeError
+from receipts.model_client import ModelClient, ModelError, ModelReply
 from receipts.request_check import check_request
-from receipts.request_compiler import PROMPT_VERSION, compile_request
+from receipts.request_compiler import compile_request
 from receipts.tau2_data import Run
 
 _MAX_FAILURES_IN_A_ROW = 3
 
 
-def evaluate_requests(
+# A system reads one run and returns (verdict, the model's reply).
+System = Callable[[Run], tuple[str, ModelReply]]
+
+
+def receipts_system(
+    products: dict[str, Any], model: ModelClient, include_agent: bool = True
+) -> System:
+    def decide(run: Run) -> tuple[str, ModelReply]:
+        request = compile_request(
+            run.conversation, run.before, products, model, include_agent)
+        receipt = check_request(request.facts, run.before, run.after, request.unclear)
+        return receipt["verdict"], request.reply
+
+    return decide
+
+
+def evaluate(
     runs: list[Run],
-    products: dict[str, Any],
-    model: ModelClient,
-    include_agent: bool = True,
+    decide: System,
     out: Callable[[str], object] = print,
+    results: Path | None = None,
 ) -> dict[str, int]:
     """Count verdicts against the answer key. API failures are not scored."""
     counts = {name: 0 for name in (
@@ -27,13 +45,10 @@ def evaluate_requests(
         "prompt_tokens", "completion_tokens", "no_reply")}
     failures = 0
     for number, run in enumerate(runs, 1):
-        facts, unclear = None, []
         try:
-            request = compile_request(
-                run.conversation, run.before, products, model, include_agent)
-            facts, unclear = request.facts, request.unclear
-            counts["prompt_tokens"] += request.reply.prompt_tokens or 0
-            counts["completion_tokens"] += request.reply.completion_tokens or 0
+            verdict, reply = decide(run)
+            counts["prompt_tokens"] += reply.prompt_tokens or 0
+            counts["completion_tokens"] += reply.completion_tokens or 0
         except ModelError as exc:
             out(f"[{number}/{len(runs)}] no reply: {exc}")
             counts["no_reply"] += 1
@@ -42,12 +57,18 @@ def evaluate_requests(
                 out("Stopping after three failures in a row.")
                 break
             continue
-        except CompileError as exc:
+        except (CompileError, JudgeError) as exc:
+            verdict = "cannot_tell"
             counts["unusable_replies"] += 1
             out(f"[{number}/{len(runs)}] unusable: {exc}")
         failures = 0
-        verdict = check_request(facts, run.before, run.after, unclear)["verdict"]
         out(f"[{number}/{len(runs)}] task {run.task_id}: {verdict}")
+        if results is not None:
+            row = {"run_id": run.run_id, "task_id": run.task_id,
+                   "state_ok": run.truth.state_ok, "verdict": verdict}
+            results.parent.mkdir(parents=True, exist_ok=True)
+            with results.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps(row) + "\n")
 
         side = "right_end_state" if run.truth.state_ok else "wrong_end_state"
         counts["scored"] += 1
@@ -58,5 +79,4 @@ def evaluate_requests(
             counts["false_alarm" if run.truth.state_ok else "caught"] += 1
         elif not run.truth.state_ok:
             counts["false_verified"] += 1
-    out(f"prompt {PROMPT_VERSION}, agent messages {'included' if include_agent else 'left out'}")
     return counts

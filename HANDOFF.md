@@ -17,7 +17,7 @@
 - **Headline changed (24 Dec):** on tau2 dev runs the agent mostly did the wrong thing and said so. The request check (`request_check.py`, `request_compiler.py`) is now the headline; claim checks stay alongside.
 - **Ceiling on dev:** 44/44 with answer-key facts (upper limit only). Held-out runs not used.
 - **When credits work:** confirm the model ID, `vacuity --n 5`, `request-eval --limit 5`, then full dev with and without `--user-only`.
-- **Next:** LLM-judge baseline on the same dev runs.
+- **Baselines:** `judge.py` has a transcript judge and a state-aware judge, scored by the same loop as Receipts.
 
 ## Composio SDK Reference (Milestone 2)
 - **Package & Version:** `composio` (`0.37.0` latest stable on PyPI; legacy `composio-core` deprecated).
