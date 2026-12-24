@@ -6,7 +6,7 @@ from typing import Any, Sequence
 
 from receipts.claims import Claim
 from receipts.diff import find_unclaimed_changes
-from receipts.snapshot import COLLECTION_FIELDS, Snapshot
+from receipts.snapshot import LIVE_COLLECTIONS, Snapshot
 from receipts.verify import build_receipt, claim_collection
 
 _SHARED_KEYS = ("snapshot_hashes", "snapshot_times", "unclaimed_changes")
@@ -73,6 +73,9 @@ def build_run_receipt(
     _withdraw_shared_evidence(results, matches)
 
     accounted = set().union(*matches.values()) if matches else set()
+    expected = {*before.collections, *before.errors, *after.collections, *after.errors}
+    if expected & LIVE_COLLECTIONS:
+        expected |= LIVE_COLLECTIONS
     return {
         "claims": results,
         "unclaimed_changes": [
@@ -81,7 +84,7 @@ def build_run_receipt(
         # An empty list above says nothing about collections that were not read.
         "not_checked": sorted(
             col
-            for col in COLLECTION_FIELDS
+            for col in expected
             if not (before.has_collection(col) and after.has_collection(col))
         ),
         **shared,

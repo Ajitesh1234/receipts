@@ -22,6 +22,13 @@ python -m receipts vacuity --n 5
 
 Replies are saved under `recordings/`, which git ignores.
 
+## Outside data: tau2-bench retail
+456 recorded GPT-4.1 agent runs, rebuilt into before and after state. See `bench/README.md`.
+
+```bash
+python -m receipts tau2 --split all
+```
+
 ## Limitations
 Passing the gate does not prove a check is correct. The gate only rejects checks that fail the current witness, mutant, and variant test cases; untested edge cases or subtle semantic bugs can still slip through. The shape rules close the holes we have found, not every possible one.
 

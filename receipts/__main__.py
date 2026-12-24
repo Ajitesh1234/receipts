@@ -14,6 +14,7 @@ from receipts.live import run_live
 from receipts.live_github import run_live_github
 from receipts.live_gmail import run_live_gmail
 from receipts.model_client import ModelError, TokenFactoryClient
+from receipts.tau2_data import failure_summary, load_runs
 from receipts.vacuity import run_vacuity
 
 
@@ -64,7 +65,14 @@ def main(argv: list[str] | None = None) -> int:
     vac = subparsers.add_parser("vacuity", help="Have the model write checks and test them")
     vac.add_argument("--n", type=int, default=50, help="How many checks (1-50)")
 
+    tau = subparsers.add_parser("tau2", help="Count how recorded tau2 retail runs failed")
+    tau.add_argument("--split", choices=["dev", "heldout", "all"], default="dev")
+
     args = parser.parse_args(argv)
+    if args.command == "tau2":
+        for name, count in failure_summary(load_runs(split=args.split)).items():
+            print(f"{name:<34}{count:>4}")
+        return 0
     if args.command == "compile":
         return run_compile(args.task, args.report)
     if args.command == "vacuity":

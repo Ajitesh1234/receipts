@@ -13,7 +13,9 @@
 - **Gate tightened (24 Dec):** it had admitted checks for part of a subject or title, extra `or` branches on invented values, checks that ignored one label, and checks that failed when another email was also sent. All four are now rejected.
 - **Gate shape rules (24 Dec):** it had also admitted reads of another app, large counts, `not(and(not, not))`, extra `or` branches and claims split across records. All are now rejected, `or` is refused outright, and one condition must prove the claim on its own.
 - **AI parts:** `model_client.py`, `compiler.py`, `writer.py`, `vacuity.py`. Fake model only; no real Token Factory call yet.
-- **Next:** confirm the model ID once credits work, then `vacuity --n 5`, then `--n 50`.
+- **tau2 data (24 Dec):** 456 retail runs in `bench/data`, split by task into dev and held-out. Design against dev only.
+- **Next:** check design for claims with no template, on the tau2 dev split.
+- **When credits work:** confirm the model ID once credits work, then `vacuity --n 5`, then `--n 50`.
 
 ## Composio SDK Reference (Milestone 2)
 - **Package & Version:** `composio` (`0.37.0` latest stable on PyPI; legacy `composio-core` deprecated).

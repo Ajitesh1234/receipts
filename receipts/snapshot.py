@@ -8,11 +8,26 @@ import hashlib
 import json
 from typing import Any
 
+# Collections the live sources read. Others exist only in benchmark data.
+LIVE_COLLECTIONS = frozenset({"emails", "issues"})
 EMAIL_FOLDERS = frozenset({"draft", "sent", "inbox"})
 
 COLLECTION_FIELDS: dict[str, frozenset[str]] = {
     "emails": frozenset({"id", "folder", "to", "cc", "subject", "labels"}),
     "issues": frozenset({"id", "repo", "title", "state", "labels"}),
+    # tau2 retail. Nested address and name are flattened to dotted keys.
+    "orders": frozenset({
+        "id", "order_id", "user_id", "items", "status", "fulfillments",
+        "payment_history", "cancel_reason", "exchange_items", "exchange_new_items",
+        "exchange_payment_method_id", "exchange_price_difference", "return_items",
+        "return_payment_method_id", "address.address1", "address.address2",
+        "address.city", "address.country", "address.state", "address.zip",
+    }),
+    "users": frozenset({
+        "id", "user_id", "email", "payment_methods", "orders", "name.first_name",
+        "name.last_name", "address.address1", "address.address2", "address.city",
+        "address.country", "address.state", "address.zip",
+    }),
 }
 
 _EMAIL_LIST_FIELDS = frozenset({"to", "cc", "labels"})
