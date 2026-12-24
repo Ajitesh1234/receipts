@@ -55,15 +55,21 @@ def _normal(field: str, value: Any) -> Any:
     return value
 
 
-def _new_methods(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
+def new_methods(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
+    """The methods that pay for what was added to the payment history.
+
+    Changing how an order is paid adds a payment by the new method and a refund
+    to the old one. Only the new method is something a user asks for.
+    """
     remaining = list(old.get("payment_history", []))
-    added = set()
+    added = []
     for entry in new.get("payment_history", []):
         if entry in remaining:
             remaining.remove(entry)
         else:
-            added.add(entry["payment_method_id"])
-    return sorted(added)
+            added.append(entry)
+    paid = [e for e in added if e.get("transaction_type") == "payment"]
+    return sorted({e["payment_method_id"] for e in paid or added})
 
 
 def fact_problem(fact: Fact, before: Snapshot) -> str | None:
@@ -128,7 +134,7 @@ def check_request(
             was, now = view(old[rec_id]), view(new[rec_id])
             asked = {f: v for (c, r, f), v in wanted.items() if (c, r) == (name, rec_id)}
             if PAYMENT_FIELD in asked:
-                now[PAYMENT_FIELD] = _new_methods(old[rec_id], new[rec_id])
+                now[PAYMENT_FIELD] = new_methods(old[rec_id], new[rec_id])
                 was[PAYMENT_FIELD] = []
             should = {**was, **asked}
             for field in sorted(should.keys() | now.keys()):

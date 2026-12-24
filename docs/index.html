@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Receipts: did the agent really do it?</title>
+<style>
+:root{--bg:#e9ebe6;--paper:#fffefa;--ink:#17201b;--soft:#5b655e;--line:#c9cec6;--good:#106a3c;--bad:#a8231c;--unsure:#8a5a00}
+@media (prefers-color-scheme:dark){:root{--bg:#10130f;--paper:#191d18;--ink:#e8ece4;--soft:#9aa39a;--line:#343a32;--good:#57c98a;--bad:#ff7a70;--unsure:#e5b04c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 16px 64px}
+h1{font-size:clamp(28px,6vw,44px);line-height:1.1;margin:0 0 12px;letter-spacing:-.02em}
+p.lead{color:var(--soft);margin:0 0 28px;max-width:60ch}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+nav button{font:inherit;cursor:pointer;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:8px 14px}
+nav button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--unsure);outline-offset:2px}
+article{background:var(--paper);border:1px solid var(--line);padding:24px;font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:14px}
+h2{font-size:18px;margin:0 0 4px;line-height:1.35}
+h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);border-top:1px dashed var(--line);padding-top:14px;margin:18px 0 8px}
+.turn{margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.turn b{display:block;font-size:12px;color:var(--soft)}
+ul{margin:0;padding-left:18px}
+.check{display:grid;grid-template-columns:1fr auto;gap:4px 16px;margin-bottom:14px;align-items:start}
+.check span:last-child{grid-column:1/-1;color:var(--soft)}
+.stamp{border:2px solid;border-radius:3px;padding:1px 10px;font-weight:700;text-transform:uppercase;transform:rotate(-2deg)}
+.verified,.admitted{color:var(--good)}.contradicted,.rejected{color:var(--bad)}.cannot_tell{color:var(--unsure)}
+.note{color:var(--soft);font-size:13px}
+table{width:100%;border-collapse:collapse;margin-top:8px}
+th,td{text-align:left;border-bottom:1px solid var(--line);padding:8px 6px;vertical-align:top}
+footer{color:var(--soft);font-size:13px;margin-top:28px}
+a{color:inherit}
+</style>
+</head>
+<body>
+<main>
+<h1>The agent says done.<br>Receipts reads the records.</h1>
+<p class="lead">Every verdict comes from code comparing what is really in the app: verified, contradicted or cannot tell. The examples below are recorded and replayed, not run live.</p>
+<nav id="tabs" role="tablist" aria-label="Examples"></nav>
+<article id="receipt" aria-live="polite"></article>
+<h3>Why reading back is not enough</h3>
+<table>
+<tr><th>Reading back the agent's own writes</th><th>Caught</th></tr>
+<tr><td>44 recorded runs the benchmark marks wrong</td><td>0</td></tr>
+<tr><td>424 runs where we undid or altered a save</td><td>424</td></tr>
+</table>
+<p class="note">Development split of tau2-bench retail, no model involved. Lost saves can be caught by reading back. Doing the wrong thing cannot: that needs to know what was asked. The benchmark's labels have not been checked by hand yet, and in some runs its simulated customer did not ask for what the script expected.</p>
+<footer>Recorded conversations from <a href="https://github.com/sierra-research/tau2-bench">tau2-bench</a> (MIT licence). Source: <a href="https://github.com/Ajitesh1234/receipts">github.com/Ajitesh1234/receipts</a></footer>
+</main>
+<script src="scenarios.js"></script>
+<script>
+const tabs = document.getElementById("tabs"), receipt = document.getElementById("receipt");
+const names = ["Still a draft", "Wrong item", "Lost save", "Weak check"];
+// textContent only: conversations are untrusted text.
+function add(parent, tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  parent.appendChild(node);
+  return node;
+}
+function show(index) {
+  const s = SCENARIOS[index];
+  receipt.textContent = "";
+  add(receipt, "h2", s.title);
+  add(receipt, "h3", "What was said");
+  for (const [who, text] of s.says) {
+    const turn = add(receipt, "p", undefined, "turn");
+    add(turn, "b", who);
+    turn.appendChild(document.createTextNode(text));
+  }
+  add(receipt, "h3", "What the records show");
+  const list = add(receipt, "ul");
+  for (const line of s.records) add(list, "li", line);
+  add(receipt, "h3", "Receipt");
+  for (const [name, verdict, why] of s.checks) {
+    const row = add(receipt, "div", undefined, "check");
+    add(row, "span", name);
+    add(row, "span", verdict.replace("_", " "), "stamp " + verdict);
+    add(row, "span", why);
+  }
+  add(receipt, "p", s.note, "note");
+  [...tabs.children].forEach((b, i) => b.setAttribute("aria-selected", String(i === index)));
+}
+SCENARIOS.forEach((s, i) => {
+  const button = add(tabs, "button", names[i]);
+  button.type = "button";
+  button.setAttribute("role", "tab");
+  button.addEventListener("click", () => show(i));
+});
+show(0);
+</script>
+</body>
+</html>

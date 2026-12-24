@@ -7,7 +7,9 @@ miss, or wrongly flag, if a model read every request perfectly.
 from __future__ import annotations
 
 from receipts.diff import diff
-from receipts.request_check import PAYMENT_FIELD, Fact, check_request, view
+from receipts.request_check import (
+    PAYMENT_FIELD, Fact, check_request, new_methods, view,
+)
 from receipts.tau2_data import Run
 
 
@@ -18,10 +20,8 @@ def answer_key_facts(run: Run) -> list[Fact]:
         facts += [Fact(change.collection, change.record_id, field, want.get(field))
                   for field in sorted(was.keys() | want.keys())
                   if was.get(field) != want.get(field)]
-        history = change.before.get("payment_history")
-        added = change.after.get("payment_history", [])[len(history or []):]
-        if added:
-            methods = sorted({entry["payment_method_id"] for entry in added})
+        methods = new_methods(change.before, change.after)
+        if methods:
             facts.append(Fact(change.collection, change.record_id, PAYMENT_FIELD, methods))
     return facts
 

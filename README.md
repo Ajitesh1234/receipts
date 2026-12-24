@@ -23,11 +23,10 @@ python -m receipts vacuity --n 5
 Replies are saved under `recordings/`, which git ignores.
 
 ## Did you get what you asked for?
-A claim check asks whether the agent did what it says. That is not enough: in recorded runs, agents often do the wrong thing and report it truthfully. The request check compares what changed with what the user asked for. A model turns the conversation and the starting records into facts (record, field, value). It never sees the end state. Code does the comparison.
+A claim check asks whether the agent did what it says. That is not enough: an agent can do the wrong thing and report it truthfully. The request check compares what changed with what the user asked for. A model turns the conversation and the starting records into facts (record, field, value). It never sees the end state. Code does the comparison.
 
 ```bash
-python -m receipts ceiling                 # perfect facts: what the comparison itself would miss
-python -m receipts request-eval --limit 5  # needs Nebius credits
+python -m receipts ceiling    # perfect facts: what the comparison itself would miss
 ```
 
 With facts taken from the answer key, the comparison catches 44 of 44 wrong end states in the dev split. That is an upper limit and not a result: the facts come from the answers, one comparison rule was added after a dev miss, and zero false alarms is guaranteed by construction. No model has read a request yet.
@@ -39,22 +38,69 @@ With facts taken from the answer key, the comparison catches 44 of 44 wrong end 
 python -m receipts tau2 --split all
 ```
 
-Two plain LLM judges are scored the same way, on the same runs, as baselines: one reads the transcript, one also sees what changed. No scores yet.
+## Benchmark
+```bash
+python -m receipts preflight                    # one or two cents: model, key, real request
+python -m receipts benchmark --plan             # calls and likely cost, nothing sent
+python -m receipts benchmark --limit 5          # small run
+python -m receipts benchmark --max-usd 7        # full dev run
+```
+
+Five systems judge the same runs:
+
+| System | Reads |
+| --- | --- |
+| `readback` | The agent's successful writes and the end state. No model |
+| `receipts` | Conversation and starting records; code compares the end state |
+| `receipts-user-only` | The same without the agent's messages |
+| `judge-transcript` | A model reads the conversation and tool calls |
+| `judge-state` | The same model also sees every change |
+
+Every reply is saved in `recordings/calls.jsonl` and never paid for twice. `--max-usd` caps all spending recorded there (default 1.00), a stopped run carries on, and `--offline` rebuilds the report from the saved replies with no key. Intervals are resampled by task. The held-out runs need `--split heldout --final`; the first such run records the code, data, model and settings, and refuses to continue if they change.
+
+No model has been scored yet.
+
+### What read-back alone does (dev split, no model)
+| Runs | Wrong end states | Caught by reading back |
+| --- | --- | --- |
+| Recorded | 44 | 0 (41 called verified, 3 cannot tell) |
+| With an injected fault | 424 | 424 |
+
+A lost or altered save can be caught with no model at all, so Receipts claims no advantage over read-back there. The recorded failures are different: everything the agent did was saved. Finding them needs to know what was asked.
+
+### The benchmark's answers are not always right
+Its answer is what the scripted customer was told to want, and the simulated customer does not always say that. In the first four dev failures we read, three agents had done what the customer said. So failed runs are also judged by hand, mixed with as many passed ones, without showing the answer:
 
 ```bash
-python -m receipts request-eval --system judge-transcript --limit 5
-python -m receipts request-eval --system judge-state --limit 5
+python -m receipts label
 ```
+
+Labels are saved in `bench/labels/` and the report scores every system against them too.
 
 ### Injected faults
 Recorded transcripts and state always agree, so faults are injected into the end state of runs that ended correctly: nothing saved, half saved, wrong value, extra change. The transcript is unchanged, so a transcript judge cannot see them by construction. They are labelled, and reported apart from natural failures.
 
+Product data for the request check is in `bench/data/tau2_retail_products.json`.
+
+## Cited facts (Tavily)
+When an agent says a page states something, this fetches the page through Tavily and looks for the words. Code decides, no model.
+
 ```bash
-python -m receipts ceiling --injected
-python -m receipts request-eval --injected --limit 5
+python -m receipts source --url https://example.com/page --quote "the words the agent attributes to it"
 ```
 
-Product data for the request check is in `bench/data/tau2_retail_products.json`.
+`verified` means the words are in the extracted text, not that the page is right or means them. `contradicted` means they were not found in that text; extraction can miss parts of a page. Quotes under four words give `cannot_tell`. Needs `TAVILY_API_KEY` in `.env`. Not yet run against the live service.
+
+## Posting a receipt (Composio)
+```bash
+python -m receipts source --url ... --quote "..." --save receipt.json
+python -m receipts publish receipt.json
+```
+
+`publish` shows the whole issue and sends it only if you type `post`. It writes only to the test repository, refuses files containing your API keys, and then reads the issues again to check its own post. The checking code has no write tool. Not yet run against the live service.
+
+## Demo page
+`docs/index.html` shows recorded examples. Its data is written by `python -m receipts web` from the real code, and a test fails if they differ.
 
 ## Limitations
 Passing the gate does not prove a check is correct. The gate only rejects checks that fail the current witness, mutant, and variant test cases; untested edge cases or subtle semantic bugs can still slip through. The shape rules close the holes we have found, not every possible one.

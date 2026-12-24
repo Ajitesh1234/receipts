@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import sys
 
+from receipts import benchmark_cli
 from receipts.compiler import CompileError, compile_claims
 from receipts.composio_client import ConfigError
 from receipts.demo import run_demo
@@ -15,7 +16,11 @@ from receipts.github_source import DEFAULT_TESTBED_REPO
 from receipts.live import run_live
 from receipts.live_github import run_live_github
 from receipts.live_gmail import run_live_gmail
+from receipts.labels import run_label
 from receipts.model_client import ModelError, RecordingModelClient, TokenFactoryClient
+from receipts.preflight import preflight
+from receipts.publish import run_publish
+from receipts.source_check import run_source
 from receipts.ceiling import ceiling
 from receipts.faults import injected_runs
 from receipts.judge import PROMPT_VERSION as JUDGE_PROMPT, judge_system
@@ -23,6 +28,7 @@ from receipts.request_compiler import PROMPT_VERSION as REQUEST_PROMPT
 from receipts.request_eval import evaluate, receipts_system
 from receipts.tau2_data import failure_summary, load_products, load_runs
 from receipts.vacuity import run_vacuity
+from receipts.web_export import export as export_web
 
 
 def run_compile(task: str, report: str) -> int:
@@ -119,7 +125,37 @@ def main(argv: list[str] | None = None) -> int:
     req.add_argument("--injected", action="store_true", help="Use runs with injected faults")
     req.add_argument("--user-only", action="store_true", help="Hide the agent's messages from receipts")
 
+    bench = subparsers.add_parser("benchmark", help="Score all systems, with a spending cap")
+    benchmark_cli.add_arguments(bench)
+
+    subparsers.add_parser("preflight", help="Check the model works before a benchmark")
+
+    src = subparsers.add_parser("source", help="Check that a cited page says the quoted words")
+    src.add_argument("--url", required=True)
+    src.add_argument("--quote", required=True, help="The words the agent says the page has")
+    src.add_argument("--save", type=Path, help="Also write the receipt to this file")
+
+    pub = subparsers.add_parser("publish", help="Post a receipt as an issue, after you approve")
+    pub.add_argument("file", type=Path, help="File holding the receipt")
+
+    lab = subparsers.add_parser("label", help="Judge runs by hand, blind")
+    lab.add_argument("--split", choices=["dev", "heldout"], default="dev")
+
+    subparsers.add_parser("web", help="Rebuild the data of the demo page")
+
     args = parser.parse_args(argv)
+    if args.command == "web":
+        return export_web()
+    if args.command == "label":
+        return run_label(args.split)
+    if args.command == "source":
+        return run_source(args.url, args.quote, args.save)
+    if args.command == "publish":
+        return run_publish(args.file)
+    if args.command == "preflight":
+        return preflight()
+    if args.command == "benchmark":
+        return benchmark_cli.run(args)
     if args.command == "ceiling":
         for name, value in ceiling(eval_runs(args.injected)).items():
             if not name.endswith("_ids"):

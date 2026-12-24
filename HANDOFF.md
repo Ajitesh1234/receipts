@@ -16,7 +16,10 @@
 - **tau2 data (24 Dec):** 456 retail runs in `bench/data`, split by task into dev and held-out. Design against dev only.
 - **Headline changed (24 Dec):** on tau2 dev runs the agent mostly did the wrong thing and said so. The request check (`request_check.py`, `request_compiler.py`) is now the headline; claim checks stay alongside.
 - **Ceiling on dev:** 44/44 with answer-key facts (upper limit only). Held-out runs not used.
-- **When credits work:** confirm the model ID, `vacuity --n 5`, `request-eval --limit 5`, then full dev with and without `--user-only`.
+- **Built without credits (25 Dec):** `preflight`, `benchmark` (saved replies, spending cap, resume, offline replay, held-out lock), `readback.py`, `label`, `source` (Tavily), `publish` (Composio, typed approval), demo page in `docs/`.
+- **Label finding (25 Dec):** 3 of the first 4 dev failures read by hand were the agent doing what the simulated customer said. Benchmark failure counts are not yet trustworthy; label before quoting them.
+- **Fixed (25 Dec):** a correct change of payment method was compared as wrong whenever only the new method was asked for.
+- **When credits work:** `preflight`, `benchmark --limit 5 --max-usd 1`, then `benchmark --max-usd 7`, and `vacuity --n 5`.
 - **Baselines:** `judge.py` has a transcript judge and a state-aware judge, scored by the same loop as Receipts.
 - **Injected faults:** `faults.py`, 424 runs from the dev split. Report them apart from natural failures. The fair rival there is the state judge.
 

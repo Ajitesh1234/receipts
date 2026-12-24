@@ -8,7 +8,7 @@ from typing import Any, Callable
 
 from receipts.compiler import CompileError
 from receipts.judge import JudgeError
-from receipts.model_client import ModelClient, ModelError, ModelReply
+from receipts.model_client import ModelClient, ModelCutOff, ModelError, ModelReply
 from receipts.request_check import check_request
 from receipts.request_compiler import compile_request
 from receipts.tau2_data import Run
@@ -49,6 +49,12 @@ def evaluate(
             verdict, reply = decide(run)
             counts["prompt_tokens"] += reply.prompt_tokens or 0
             counts["completion_tokens"] += reply.completion_tokens or 0
+        except ModelCutOff as exc:
+            verdict = "cannot_tell"
+            counts["unusable_replies"] += 1
+            counts["prompt_tokens"] += exc.prompt_tokens or 0
+            counts["completion_tokens"] += exc.completion_tokens or 0
+            out(f"[{number}/{len(runs)}] unusable: {exc}")
         except ModelError as exc:
             out(f"[{number}/{len(runs)}] no reply: {exc}")
             counts["no_reply"] += 1
