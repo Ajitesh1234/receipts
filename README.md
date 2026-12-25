@@ -69,13 +69,13 @@ No model has been scored yet.
 A lost or altered save can be caught with no model at all, so Receipts claims no advantage over read-back there. The recorded failures are different: everything the agent did was saved. Finding them needs to know what was asked.
 
 ### The benchmark's answers are not always right
-Its answer is what the scripted customer was told to want, and the simulated customer does not always say that. In the first four dev failures we read, three agents had done what the customer said. So failed runs are also judged by hand, mixed with as many passed ones, without showing the answer:
+Its answer is what the scripted customer was told to want, and the simulated customer does not always say that. In the first four dev failures we read, three agents had done what the customer said. So a person settles each run the benchmark calls wrong: what happened and what the script expected are shown as A and B, without saying which is which.
 
 ```bash
 python -m receipts label
 ```
 
-Labels are saved in `bench/labels/` and the report scores every system against them too.
+Labels are saved in `bench/labels/` and the report scores every system against them too. Runs the benchmark calls right are not re-read.
 
 ### Injected faults
 Recorded transcripts and state always agree, so faults are injected into the end state of runs that ended correctly: nothing saved, half saved, wrong value, extra change. The transcript is unchanged, so a transcript judge cannot see them by construction. They are labelled, and reported apart from natural failures.

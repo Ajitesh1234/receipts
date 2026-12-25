@@ -18,6 +18,7 @@
 - **Ceiling on dev:** 44/44 with answer-key facts (upper limit only). Held-out runs not used.
 - **Built without credits (25 Dec):** `preflight`, `benchmark` (saved replies, spending cap, resume, offline replay, held-out lock), `readback.py`, `label`, `source` (Tavily), `publish` (Composio, typed approval), demo page in `docs/`.
 - **Label finding (25 Dec):** 3 of the first 4 dev failures read by hand were the agent doing what the simulated customer said. Benchmark failure counts are not yet trustworthy; label before quoting them.
+- **Labelling shortened (25 Dec):** `label` now asks A or B on the 44 disputed runs only. Earlier labels were made partly with an AI and are ignored; only a person's answers count.
 - **Fixed (25 Dec):** a correct change of payment method was compared as wrong whenever only the new method was asked for.
 - **When credits work:** `preflight`, `benchmark --limit 5 --max-usd 1`, then `benchmark --max-usd 7`, and `vacuity --n 5`.
 - **Baselines:** `judge.py` has a transcript judge and a state-aware judge, scored by the same loop as Receipts.

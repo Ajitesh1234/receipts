@@ -1,37 +1,54 @@
-from receipts.labels import load_labels, queue, run_label, show
+from receipts.labels import (
+    differences, happened_is_a, load_labels, queue, run_label, show,
+)
 from receipts.report import disagreements, markdown, relabel
 from receipts.tau2_data import load_products, load_runs
 
 
-def test_the_queue_mixes_equal_numbers_in_a_fixed_order():
+def test_only_disputed_runs_are_asked_in_a_fixed_order():
     runs = load_runs()
     chosen = queue(runs)
-    wrong = [r for r in chosen if not r.truth.state_ok]
-    assert (len(chosen), len(wrong)) == (88, 44)
+    assert len(chosen) == 44 and not any(r.truth.state_ok for r in chosen)
     assert [r.run_id for r in chosen] == [r.run_id for r in queue(list(reversed(runs)))]
-    first = [r.truth.state_ok for r in chosen[:20]]
-    assert True in first and False in first
 
 
-def test_the_screen_shows_words_and_changes_but_no_answer():
-    run = next(r for r in load_runs() if r.run_id.startswith("b8ae6b96"))
+def test_every_disputed_run_has_two_different_outcomes():
+    products = load_products()
+    for run in queue(load_runs()):
+        happened, expected = differences(run, products)
+        assert happened and expected and happened != expected, run.run_id
+
+
+def test_neither_side_is_named_and_both_orders_occur():
+    runs = queue(load_runs())
+    run = next(r for r in runs if r.run_id.startswith("b8ae6b96"))
     text = show(run, load_products())
-    assert "cheapest air purifier" in text and "$473.43" in text
-    assert "item removed: Air Purifier" in text and "item added:" in text
-    lowered = text.lower()
-    assert "expected" not in lowered and "state_ok" not in lowered
-    assert "modify_pending_order_items" not in text
+    assert "cheapest air purifier" in text and "$473.43" in text and "$489.5" in text
+    for word in ("happened", "expected", "benchmark", "script", "modify_pending"):
+        assert word not in text.lower().split("a:\n")[-1]
+    assert "agent:" not in text and "agent:" in show(run, load_products(), full=True)
+    assert {happened_is_a(r.run_id) for r in runs} == {True, False}
 
 
-def test_labels_are_saved_one_by_one_and_resume(tmp_path):
+def test_choices_map_to_labels_whichever_side_they_are_on(tmp_path):
     path, lines = tmp_path / "dev.jsonl", []
-    answers = iter(["maybe", "y", "asked for it", "n", "", "q"])
+    runs = queue(load_runs())
+    first, second = runs[0], runs[1]
+    pick = lambda run, happened: "a" if happened_is_a(run.run_id) == happened else "b"
+    answers = iter(["zz", "m", pick(first, True), pick(second, False), "n", "u", "q"])
     run_label("dev", ask=lambda prompt: next(answers), out=lines.append, path=path)
-    assert sorted(load_labels(path).values()) == ["right", "wrong"]
-    answers = iter(["u", "", "q"])
+    labels = load_labels(path)
+    assert [labels[r.run_id] for r in runs[:4]] == ["right", "wrong", "wrong", "unsure"]
+    answers = iter(["u", "q"])
     run_label("dev", ask=lambda prompt: next(answers), out=lines.append, path=path)
-    assert len(load_labels(path)) == 3
-    assert any("RUN 3 of 88" in str(line) for line in lines)
+    assert len(load_labels(path)) == 5
+    assert any("RUN 5 of 44" in str(line) for line in lines)
+
+
+def test_answers_from_the_earlier_tool_are_ignored(tmp_path):
+    path = tmp_path / "dev.jsonl"
+    path.write_text('{"run_id": "x", "label": "right", "note": ""}\nhalf a li')
+    assert load_labels(path) == {}
 
 
 def test_ctrl_c_stops_cleanly(tmp_path):
@@ -49,13 +66,15 @@ def _row(run_id, state_ok, verdict, system="receipts"):
             "cost_usd": 0.0}
 
 
-def test_hand_labels_replace_the_benchmark_answer_in_their_own_table():
+def test_hand_labels_settle_disputes_and_keep_unread_right_runs():
     rows = [_row("a", False, "verified"), _row("b", False, "contradicted"),
-            _row("c", True, "verified"), _row("d", True, "verified")]
+            _row("c", False, "verified"), _row("d", True, "verified"),
+            _row("e", False, "verified")]
     labels = {"a": "right", "b": "wrong", "c": "unsure"}
     assert disagreements(rows, labels) == (1, 2)
     assert [(r["run_id"], r["state_ok"]) for r in relabel(rows, labels)] == [
-        ("a", True), ("b", False)]
+        ("a", True), ("b", False), ("d", True)]
     text = markdown(rows, {}, None, labels)
-    assert "judged by hand" in text and "disagreed with the benchmark on 1" in text
+    assert "judged by hand" in text and "in 1 the customer got" in text
+    assert relabel(rows, {}) == []
     assert "judged by hand" not in markdown(rows, {}, None, {})

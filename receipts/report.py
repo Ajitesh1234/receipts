@@ -116,9 +116,23 @@ def against(rows: list[Row], main: str = "receipts") -> list[dict[str, Any]]:
 
 
 def relabel(rows: list[Row], labels: dict[str, str]) -> list[Row]:
-    """Natural rows judged by hand: right or wrong replaces the benchmark's answer."""
-    return [{**r, "state_ok": labels[r["run_id"]] == "right"} for r in rows
-            if r["set"] == "natural" and labels.get(r["run_id"]) in ("right", "wrong")]
+    """Natural rows with disputed answers settled by hand.
+
+    Runs the benchmark calls wrong count only once a person has judged them.
+    Runs it calls right were not re-read and stay right. Unsure runs are left out.
+    """
+    if not labels:
+        return []
+    out = []
+    for r in rows:
+        if r["set"] != "natural":
+            continue
+        label = labels.get(r["run_id"])
+        if label in ("right", "wrong"):
+            out.append({**r, "state_ok": label == "right"})
+        elif label is None and r["state_ok"]:
+            out.append(r)
+    return out
 
 
 def disagreements(rows: list[Row], labels: dict[str, str]) -> tuple[int, int]:
@@ -180,9 +194,10 @@ def markdown(
         differ, compared = disagreements(rows, labels or {})
         lines += [
             "## Natural runs, judged by hand", "",
-            f"A person read {compared} of these runs against the conversation and disagreed "
-            f"with the benchmark on {differ}. The read runs are all the ones the benchmark "
-            "calls wrong and as many it calls right.", ""]
+            f"A person judged {compared} of the runs the benchmark calls wrong and found "
+            f"that in {differ} the customer got what they asked for. Runs it calls right "
+            "were not re-read. Runs the person could not decide, or has not reached, are "
+            "left out.", ""]
         lines += _natural_table(scores(judged)["natural"])
     for title, pairs in (("benchmark answer", against(rows)), ("hand labels", against(judged))):
         if not pairs:
