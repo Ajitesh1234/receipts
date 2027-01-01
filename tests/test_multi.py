@@ -162,3 +162,18 @@ def test_a_missing_tavily_key_stops_before_anyone_acts(tmp_path, monkeypatch):
     assert "TAVILY_API_KEY" in lines[-1]
     assert run_live(sources=[["file:///etc/passwd", "one two three four"]],
                     wait=never, out=lines.append, env={"TAVILY_API_KEY": "k"}) == 2
+
+
+def test_a_slow_app_is_not_called_contradicted(monkeypatch):
+    from receipts import settle
+    mailbox, lines, waited = [], [], []
+    headers = [{"name": "To", "value": "a@x.com"}, {"name": "Subject", "value": "Q4 report"}]
+
+    def appear(seconds):
+        waited.append(seconds)
+        mailbox.append({"messageId": "m1", "labelIds": ["SENT"], "payload": {"headers": headers}})
+
+    monkeypatch.setattr(settle, "pause", appear)
+    assert run_live([["a@x.com", "Q4 report"]], client=live_client(mailbox, [], False),
+                    wait=lambda _: None, out=lines.append) == 0
+    assert verdicts(json.loads(lines[-1])) == ["verified"] and waited == [20]

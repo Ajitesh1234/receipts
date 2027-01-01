@@ -13,6 +13,7 @@ from receipts.gmail_source import GmailSnapshotSource
 from receipts.live_github import issue_check
 from receipts.live_gmail import email_check
 from receipts.multi import build_run_receipt
+from receipts.settle import read_until
 from receipts.snapshot import Snapshot
 from receipts.source_check import extract, load_tavily_key, receipt_for, valid_url
 
@@ -106,7 +107,6 @@ def _check_apps(
         return None
 
     wait("Do the actions in your browser, wait 10 seconds, then press Enter... ")
-    after = _combine(gmail.take_snapshot(), github.take_snapshot())
 
     items = []
     for to, subject in emails:
@@ -116,4 +116,12 @@ def _check_apps(
         issue = issue_created(github.repo, title.strip())
         items.append((issue, issue_check(issue)))
 
+
+    def found(after: Snapshot) -> bool:
+        claims = build_run_receipt(items, before, after)["claims"]
+        return all(c["verdict"] == "verified" for c in claims)
+
+    after = read_until(
+        lambda: _combine(gmail.take_snapshot(), github.take_snapshot()),
+        found, (20,), out)
     return build_run_receipt(items, before, after)

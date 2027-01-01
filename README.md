@@ -109,13 +109,15 @@ python -m receipts source --url ... --quote "..." --save receipt.json
 python -m receipts publish receipt.json
 ```
 
-`publish` shows the whole issue and sends it only if you type `post`. It writes only to the test repository, refuses files containing your API keys, and then reads the issues again to check its own post. The checking code has no write tool. Not yet run against the live service.
+`publish` shows the whole issue and sends it only if you type `post`. It writes only to the test repository, refuses files containing your API keys, and then reads the issues again to check its own post. The checking code has no write tool. First run against the live service on 1 January 2027 (see Limitations).
 
 ## Demo page
 `docs/index.html` shows recorded examples. Its data is written by `python -m receipts web` from the real code, and a test fails if they differ.
 
 ## Limitations
 Passing the gate does not prove a check is correct. The gate only rejects checks that fail the current witness, mutant, and variant test cases; untested edge cases or subtle semantic bugs can still slip through. The shape rules close the holes we have found, not every possible one.
+
+An app can take some seconds to show a new record. In our first live post, on 1 January 2027, GitHub's list did not yet hold the new issue when read back within 4 seconds of Composio creating it, and Receipts wrongly said `contradicted`. The live commands now read again before saying something is missing, and `publish` answers `cannot_tell` rather than `contradicted` for a write it has only just made. An app slower than that can still cause a wrong `contradicted`.
 
 The claim compiler can miss a claim, or copy only part of a subject or title, which makes a weaker claim than the agent made. Always read the claim shown in the receipt.
 

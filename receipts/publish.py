@@ -21,11 +21,13 @@ from receipts.composio_client import (
 )
 from receipts.github_source import DEFAULT_TESTBED_REPO, GitHubSnapshotSource
 from receipts.live_github import issue_check
+from receipts.settle import read_until
 from receipts.verify import build_receipt
 
 WRITE_TOOL = "GITHUB_CREATE_AN_ISSUE"
 _VERDICTS = ("verified", "contradicted", "cannot_tell")
 _MAX_CHARS = 50_000
+_READ_BACK_DELAYS = (3, 7, 20)
 _SECRETS = frozenset({"NEBIUS_API_KEY", "TAVILY_API_KEY", "COMPOSIO_API_KEY"})
 
 
@@ -133,7 +135,20 @@ def run_publish(
         out(str(exc))
         return 2
     claim = issue_created(DEFAULT_TESTBED_REPO, title)
-    receipt = build_receipt(claim, issue_check(claim), before, source.take_snapshot())
+    check = issue_check(claim)
+
+    def found(after: Any) -> bool:
+        return build_receipt(claim, check, before, after)["verdict"] == "verified"
+
     out("Composio reported success. Reading the issues back:")
+    after = read_until(source.take_snapshot, found, _READ_BACK_DELAYS, out)
+    receipt = build_receipt(claim, check, before, after)
+    if receipt["verdict"] == "contradicted":
+        # The write has only just happened, so absence is not proof.
+        receipt["verdict"] = "cannot_tell"
+        receipt["observation"] = (
+            f"Composio reported success, but the issue had not shown after "
+            f"{sum(_READ_BACK_DELAYS)} seconds. Reading can lag behind writing. "
+            "Look in the repository before posting again.")
     out(json.dumps(receipt, indent=2))
     return 0 if receipt["verdict"] == "verified" else 1

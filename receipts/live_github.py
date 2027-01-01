@@ -8,6 +8,7 @@ from typing import Callable, Sequence
 from receipts.claims import IssueCreatedClaim, issue_created
 from receipts.composio_client import ComposioToolClient, ToolClient
 from receipts.github_source import DEFAULT_TESTBED_REPO, GitHubSnapshotSource
+from receipts.settle import read_until
 from receipts.verify import build_receipt
 
 
@@ -47,9 +48,13 @@ def run_live_github(
 
     out(f"Read {len(before.records('issues'))} issue(s) from {source.repo}.")
     wait("Now create the issue in your browser, then press Enter here... ")
-    after = source.take_snapshot()
 
     claim = issue_created(source.repo, title, labels)
+    after = read_until(
+        source.take_snapshot,
+        lambda now: build_receipt(claim, issue_check(claim), before, now)["verdict"]
+        == "verified",
+        (20,), out)
     receipt = build_receipt(claim, issue_check(claim), before, after)
     out(json.dumps(receipt, indent=2))
     return 0

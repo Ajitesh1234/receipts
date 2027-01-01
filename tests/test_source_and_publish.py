@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from receipts.composio_client import FakeToolClient, ReadOnlyToolError, enforce_read_only_tool
+from receipts import settle
 from receipts.publish import WRITE_TOOL, IssueWriter, build_issue, run_publish
 from receipts.source_check import (
     EXTRACT_URL, SourceError, check_source, extract, run_source,
@@ -132,9 +133,26 @@ def test_an_approved_post_is_read_back(tmp_path):
     assert repo.issues[0]["title"] == "Receipt: contradicted (2026-12-25 00:00:00 UTC)"
 
 
-def test_success_without_a_saved_issue_is_caught(tmp_path):
+def test_success_without_a_saved_issue_is_never_called_verified(tmp_path, pauses):
     code, text = _publish(tmp_path, FakeRepo(keeps=False), "post")
-    assert code == 1 and '"verdict": "contradicted"' in text
+    assert code == 1 and '"verdict": "cannot_tell"' in text
+    assert '"verdict": "contradicted", "observation"' not in text
+    assert pauses == [3, 7, 20]
+
+
+def test_a_slow_list_is_read_again_before_any_verdict(tmp_path, pauses, monkeypatch):
+    repo = FakeRepo()
+    create, late = repo.create_issue, []
+    repo.create_issue = lambda title, body: late.append((title, body))
+
+    def appear(seconds):
+        pauses.append(seconds)
+        if late:
+            create(*late.pop())
+
+    monkeypatch.setattr(settle, "pause", appear)
+    code, text = _publish(tmp_path, repo, "post")
+    assert code == 0 and '"verdict": "verified"' in text and pauses == [3]
 
 
 def test_quoted_text_cannot_leave_the_code_block():

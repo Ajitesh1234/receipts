@@ -8,6 +8,7 @@ from typing import Callable
 from receipts.claims import EmailSentClaim, email_sent
 from receipts.composio_client import ComposioToolClient, ToolClient
 from receipts.gmail_source import GmailSnapshotSource
+from receipts.settle import read_until
 from receipts.verify import build_receipt
 
 
@@ -51,9 +52,13 @@ def run_live_gmail(
 
     out(f"Read {len(before.records('emails'))} sent/draft message(s).")
     wait("Now send the email (or only save a draft), wait 10 seconds, then press Enter... ")
-    after = source.take_snapshot()
 
     claim = email_sent(to.strip(), subject.strip())
+    after = read_until(
+        source.take_snapshot,
+        lambda now: build_receipt(claim, email_check(claim), before, now)["verdict"]
+        == "verified",
+        (20,), out)
     receipt = build_receipt(claim, email_check(claim), before, after)
     out(json.dumps(receipt, indent=2))
     return 0
