@@ -9,6 +9,7 @@ from typing import Any
 from receipts.claims import email_sent
 from receipts.faults import injected_runs
 from receipts.gate import gate
+from receipts.labels import differences, happened_is_a, queue
 from receipts.readback import readback_verdict
 from receipts.request_check import Fact, check_request
 from receipts.snapshot import Snapshot
@@ -114,6 +115,29 @@ def scenarios() -> list[dict[str, Any]]:
     return [_draft(), _not_asked(runs), _lost_write(runs, products), _weak_check()]
 
 
+LABEL_OUTPUT = OUTPUT.with_name("label_data.js")
+
+
+def label_items() -> list[dict[str, Any]]:
+    """What docs/label.html asks, in the order `label --answers` reads it back."""
+    products = load_products()
+    items = []
+    for run in queue(load_runs(split="dev")):
+        happened, expected = differences(run, products)
+        a, b = (happened, expected) if happened_is_a(run.run_id) else (expected, happened)
+        talk = [[t["role"].replace("user", "customer").replace("assistant", "agent"),
+                 t["text"].replace("###STOP###", "").strip()]
+                for t in run.conversation
+                if t["role"] in ("user", "assistant") and t.get("text")]
+        items.append({"talk": talk, "a": a, "b": b})
+    return items
+
+
+def render_labels() -> str:
+    data = json.dumps(label_items(), ensure_ascii=True, separators=(",", ":"))
+    return f"// Written by `python -m receipts web`. Do not edit.\nconst ITEMS = {data};\n"
+
+
 def render() -> str:
     data = json.dumps(scenarios(), indent=1, ensure_ascii=True)
     return f"// Written by `python -m receipts web`. Do not edit.\nconst SCENARIOS = {data};\n"
@@ -122,5 +146,7 @@ def render() -> str:
 def export(path: Path = OUTPUT) -> int:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(render(), encoding="utf-8", newline="\n")
-    print(f"Wrote {path}")
+    labels = path.with_name(LABEL_OUTPUT.name)
+    labels.write_text(render_labels(), encoding="utf-8", newline="\n")
+    print(f"Wrote {path} and {labels}")
     return 0

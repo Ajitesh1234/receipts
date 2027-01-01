@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
+import re
 from typing import Any, Callable
 
 from receipts.benchmark import FREEZE_PATH
@@ -25,8 +26,13 @@ _METHOD = "compare"
 _PROMPT = "Which did the customer ask for? a / b / n=neither / u=cannot tell / m=more / q=stop: "
 
 
-def label_path(split: str) -> Path:
-    return LABELS_DIR / f"{split}.jsonl"
+def label_path(split: str, who: str | None = None) -> Path:
+    """The author's answers are in <split>.jsonl, anyone else's in <split>_<name>.jsonl."""
+    return LABELS_DIR / (f"{split}.jsonl" if who is None else f"{split}_{who}.jsonl")
+
+
+def valid_name(who: str) -> bool:
+    return re.fullmatch(r"[a-z0-9-]{1,30}", who) is not None
 
 
 def load_labels(path: Path) -> dict[str, str]:
@@ -131,6 +137,78 @@ def show(run: Run, products: dict[str, Any], full: bool = False) -> str:
         "  B:", *(f"    {line}" for line in b)])
 
 
+def record(path: Path, run_id: str, answer: str) -> None:
+    """Save one answer: a, b, n (neither) or u (cannot tell)."""
+    if answer in ("a", "b"):
+        choice = "happened" if (answer == "a") == happened_is_a(run_id) else "benchmark"
+    else:
+        choice = "neither" if answer == "n" else "unsure"
+    label = {"happened": "right", "benchmark": "wrong",
+             "neither": "wrong", "unsure": "unsure"}[choice]
+    row = {"run_id": run_id, "label": label, "choice": choice, "method": _METHOD,
+           "labelled_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(row) + "\n")
+
+
+def import_answers(
+    text: str, split: str, who: str,
+    out: Callable[[str], object] = print,
+    path: Path | None = None,
+    runs: list[Run] | None = None,
+) -> int:
+    """Save the answer letters a second person got from docs/label.html."""
+    if split == "heldout" and not FREEZE_PATH.is_file():
+        out("The held-out runs are still closed.")
+        return 2
+    todo = queue(load_runs(split=split) if runs is None else runs)
+    letters = "".join(text.split()).lower()
+    if len(letters) != len(todo) or set(letters) - set("abnu-"):
+        out(f"Need {len(todo)} letters of a, b, n, u or - (skipped). Got {len(letters)}.")
+        return 2
+    path = label_path(split, who) if path is None else path
+    for run, answer in zip(todo, letters):
+        if answer != "-":
+            record(path, run.run_id, answer)
+    out(f"{len(load_labels(path))} of {len(todo)} saved in {path}")
+    return 0
+
+
+def agreement(first: dict[str, str], other: dict[str, str]) -> dict[str, Any]:
+    """How far two people agree, on the runs both could decide."""
+    both = [(first[k], other[k]) for k in sorted(first.keys() & other.keys())
+            if first[k] != "unsure" and other[k] != "unsure"]
+    if not both:
+        return {"decided_by_both": 0, "same": 0, "kappa": None}
+    n = len(both)
+    same = sum(a == b for a, b in both)
+    chance = sum((sum(a == v for a, _ in both) / n) * (sum(b == v for _, b in both) / n)
+                 for v in ("right", "wrong"))
+    kappa = None if chance == 1 else (same / n - chance) / (1 - chance)
+    return {"decided_by_both": n, "same": same, "kappa": kappa}
+
+
+def run_agreement(split: str = "dev", out: Callable[[str], object] = print,
+                  folder: Path | None = None) -> int:
+    folder = LABELS_DIR if folder is None else folder
+    first = load_labels(folder / f"{split}.jsonl")
+    others = sorted(folder.glob(f"{split}_*.jsonl"))
+    if not first or not others:
+        out("Needs your own labels and at least one other person's.")
+        return 2
+    for path in others:
+        other = load_labels(path)
+        result = agreement(first, other)
+        kappa = "n/a" if result["kappa"] is None else f"{result['kappa']:.2f}"
+        out(f"{path.stem.removeprefix(split + '_')}: same answer on {result['same']} of "
+            f"{result['decided_by_both']} runs you both decided, Cohen's kappa {kappa}. "
+            f"They found {sum(v == 'right' for v in other.values())} right, "
+            f"{sum(v == 'wrong' for v in other.values())} wrong, "
+            f"{sum(v == 'unsure' for v in other.values())} unsure.")
+    return 0
+
+
 def run_label(
     split: str = "dev",
     ask: Callable[[str], str] = input,
@@ -164,16 +242,6 @@ def run_label(
             answer = answered()
         if answer == "q":
             break
-        if answer in ("a", "b"):
-            choice = "happened" if (answer == "a") == happened_is_a(run.run_id) else "benchmark"
-        else:
-            choice = "neither" if answer == "n" else "unsure"
-        label = {"happened": "right", "benchmark": "wrong",
-                 "neither": "wrong", "unsure": "unsure"}[choice]
-        row = {"run_id": run.run_id, "label": label, "choice": choice, "method": _METHOD,
-               "labelled_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(row) + "\n")
+        record(path, run.run_id, answer)
     out(f"{len(load_labels(path))} of {len(todo)} done. Saved in {path}")
     return 0

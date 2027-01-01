@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Receipts: what did the customer ask for?</title>
+<style>
+:root{--bg:#e9ebe6;--paper:#fffefa;--ink:#17201b;--soft:#5b655e;--line:#c9cec6;--good:#106a3c;--bad:#a8231c;--unsure:#8a5a00}
+@media (prefers-color-scheme:dark){:root{--bg:#10130f;--paper:#191d18;--ink:#e8ece4;--soft:#9aa39a;--line:#343a32;--good:#57c98a;--bad:#ff7a70;--unsure:#e5b04c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 16px 64px}
+h1{font-size:clamp(28px,6vw,44px);line-height:1.1;margin:0 0 12px;letter-spacing:-.02em}
+p.lead{color:var(--soft);margin:0 0 28px;max-width:60ch}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+nav button{font:inherit;cursor:pointer;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:8px 14px}
+nav button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--unsure);outline-offset:2px}
+article{background:var(--paper);border:1px solid var(--line);padding:24px;font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:14px}
+h2{font-size:18px;margin:0 0 4px;line-height:1.35}
+h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);border-top:1px dashed var(--line);padding-top:14px;margin:18px 0 8px}
+.turn{margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.turn b{display:block;font-size:12px;color:var(--soft)}
+ul{margin:0;padding-left:18px}
+.check{display:grid;grid-template-columns:1fr auto;gap:4px 16px;margin-bottom:14px;align-items:start}
+.check span:last-child{grid-column:1/-1;color:var(--soft)}
+.stamp{border:2px solid;border-radius:3px;padding:1px 10px;font-weight:700;text-transform:uppercase;transform:rotate(-2deg)}
+.verified,.admitted{color:var(--good)}.contradicted,.rejected{color:var(--bad)}.cannot_tell{color:var(--unsure)}
+.note{color:var(--soft);font-size:13px}
+table{width:100%;border-collapse:collapse;margin-top:8px}
+th,td{text-align:left;border-bottom:1px solid var(--line);padding:8px 6px;vertical-align:top}
+footer{color:var(--soft);font-size:13px;margin-top:28px}
+a{color:inherit}
+button{font:inherit;cursor:pointer;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:10px 16px;margin:0 8px 8px 0}
+textarea{width:100%;font:16px ui-monospace,Consolas,monospace;padding:8px}
+</style>
+</head>
+<body>
+<main>
+<h2>What did the customer ask for?</h2>
+<p class="lead">Read what the customer said, then pick the outcome, A or B, that they finally asked for. Judge only by their words, not by what seems sensible or cheaper. Please answer yourself, without any AI.</p>
+<article id="card" aria-live="polite"></article>
+<p id="buttons">
+<button data-v="a">A</button><button data-v="b">B</button><button data-v="n">Neither</button><button data-v="u">Cannot tell</button><button id="back">Back</button>
+</p>
+</main>
+<script src="label_data.js"></script>
+<script>
+const KEY = "receipts-labels";
+let answers = [];
+try { answers = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (e) {}
+const card = document.getElementById("card");
+const el = (tag, text, cls) => {
+  const n = document.createElement(tag);
+  if (text !== undefined) n.textContent = text;
+  if (cls) n.className = cls;
+  return n;
+};
+function turns(box, talk, all) {
+  box.replaceChildren();
+  for (const [who, text] of talk) {
+    if (!all && who !== "customer") continue;
+    const p = el("p", undefined, "turn");
+    p.append(el("b", who), text);
+    box.append(p);
+  }
+}
+function show() {
+  card.replaceChildren();
+  const i = answers.length;
+  document.getElementById("buttons").hidden = i >= ITEMS.length;
+  if (i >= ITEMS.length) {
+    card.append(el("h2", "Done. Thank you."), el("p", "Send these letters back:"));
+    const out = el("textarea");
+    out.readOnly = true;
+    out.rows = 3;
+    out.value = answers.join("");
+    card.append(out);
+    return;
+  }
+  const item = ITEMS[i];
+  const talk = el("div");
+  turns(talk, item.talk, false);
+  const more = el("button", "Show the whole conversation");
+  more.onclick = () => { turns(talk, item.talk, true); more.remove(); };
+  card.append(el("h3", (i + 1) + " of " + ITEMS.length), talk, more);
+  for (const name of ["a", "b"]) {
+    const list = el("ul");
+    for (const line of item[name]) list.append(el("li", line));
+    card.append(el("h3", "Outcome " + name.toUpperCase()), list);
+  }
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(answers)); } catch (e) {}
+  show();
+  window.scrollTo(0, 0);
+}
+for (const b of document.querySelectorAll("button[data-v]")) {
+  b.onclick = () => { if (answers.length < ITEMS.length) { answers.push(b.dataset.v); save(); } };
+}
+document.getElementById("back").onclick = () => { answers.pop(); save(); };
+show();
+</script>
+</body>
+</html>

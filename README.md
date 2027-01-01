@@ -63,13 +63,18 @@ No model has been scored yet.
 ### What read-back alone does (dev split, no model)
 | Runs | Wrong end states | Caught by reading back |
 | --- | --- | --- |
-| Recorded | 44 | 0 (41 called verified, 3 cannot tell) |
+| Recorded, benchmark's answer | 44 | 0 (41 called verified, 3 cannot tell) |
+| Recorded, judged by hand | 11 | 0 (10 called verified, 1 cannot tell) |
 | With an injected fault | 424 | 424 |
 
 A lost or altered save can be caught with no model at all, so Receipts claims no advantage over read-back there. The recorded failures are different: everything the agent did was saved. Finding them needs to know what was asked.
 
 ### The benchmark's answers are not always right
-Its answer is what the scripted customer was told to want, and the simulated customer does not always say that. In the first four dev failures we read, three agents had done what the customer said. So a person settles each run the benchmark calls wrong: what happened and what the script expected are shown as A and B, without saying which is which.
+Its answer is what the scripted customer was told to want, and the simulated customer does not always say that. So a person settles each run the benchmark calls wrong: what happened and what the script expected are shown as A and B, without saying which is which.
+
+On the dev split one person, the author, judged all 44: in 30 the customer got what they asked for, 11 were wrong and 3 could not be decided. That is one labeller and no second check yet.
+
+A second person needs no install: they open `docs/label.html`, answer, and send back the letters it shows. `python -m receipts label --who NAME --answers LETTERS` saves them, and `python -m receipts label --agreement` compares.
 
 ```bash
 python -m receipts label

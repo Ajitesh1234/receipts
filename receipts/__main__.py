@@ -16,7 +16,9 @@ from receipts.github_source import DEFAULT_TESTBED_REPO
 from receipts.live import run_live
 from receipts.live_github import run_live_github
 from receipts.live_gmail import run_live_gmail
-from receipts.labels import run_label
+from receipts.labels import (
+    import_answers, label_path, run_agreement, run_label, valid_name,
+)
 from receipts.model_client import ModelError, RecordingModelClient, TokenFactoryClient
 from receipts.preflight import preflight
 from receipts.publish import run_publish
@@ -140,6 +142,9 @@ def main(argv: list[str] | None = None) -> int:
 
     lab = subparsers.add_parser("label", help="Judge runs by hand, blind")
     lab.add_argument("--split", choices=["dev", "heldout"], default="dev")
+    lab.add_argument("--who", help="A second person's name; their answers are kept apart")
+    lab.add_argument("--answers", help="Letters a second person got from docs/label.html")
+    lab.add_argument("--agreement", action="store_true", help="Compare people's answers")
 
     subparsers.add_parser("web", help="Rebuild the data of the demo page")
 
@@ -147,7 +152,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "web":
         return export_web()
     if args.command == "label":
-        return run_label(args.split)
+        if args.agreement:
+            return run_agreement(args.split)
+        if args.who is not None and not valid_name(args.who):
+            parser.error("--who takes lower-case letters, digits and - only")
+        if args.answers is not None:
+            if args.who is None:
+                parser.error("--answers needs --who NAME")
+            return import_answers(args.answers, args.split, args.who)
+        path = None if args.who is None else label_path(args.split, args.who)
+        return run_label(args.split, path=path)
     if args.command == "source":
         return run_source(args.url, args.quote, args.save)
     if args.command == "publish":

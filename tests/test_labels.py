@@ -78,3 +78,26 @@ def test_hand_labels_settle_disputes_and_keep_unread_right_runs():
     assert "judged by hand" in text and "in 1 the customer got" in text
     assert relabel(rows, {}) == []
     assert "judged by hand" not in markdown(rows, {}, None, {})
+
+
+def test_a_second_person_from_the_web_page_is_compared(tmp_path):
+    from receipts.labels import import_answers, run_agreement
+    runs = queue(load_runs(split="dev"))
+    first = "".join("a" if happened_is_a(r.run_id) else "b" for r in runs)
+    other = ("b" if first[0] == "a" else "a") + first[1:-1] + "-"
+    lines = []
+    assert import_answers(first, "dev", "x", lines.append, tmp_path / "dev.jsonl") == 0
+    assert import_answers(other, "dev", "friend", lines.append,
+                          tmp_path / "dev_friend.jsonl") == 0
+    assert run_agreement("dev", lines.append, tmp_path) == 0
+    assert "same answer on 42 of 43" in lines[-1] and "42 right, 1 wrong" in lines[-1]
+    assert import_answers(first[:-1], "dev", "y", lines.append, tmp_path / "y.jsonl") == 2
+    assert import_answers("z" * 44, "dev", "y", lines.append, tmp_path / "y.jsonl") == 2
+    assert not (tmp_path / "y.jsonl").exists()
+
+
+def test_kappa_is_zero_for_chance_agreement():
+    from receipts.labels import agreement
+    first = dict(zip("pqrs", ["right", "right", "wrong", "wrong"]))
+    other = dict(zip("pqrs", ["right", "wrong", "right", "wrong"]))
+    assert agreement(first, other) == {"decided_by_both": 4, "same": 2, "kappa": 0.0}
