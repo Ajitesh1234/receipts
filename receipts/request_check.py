@@ -88,6 +88,11 @@ def fact_problem(fact: Fact, before: Snapshot) -> str | None:
     if not (value is None or isinstance(value, str)
             or (isinstance(value, list) and all(isinstance(x, str) for x in value))):
         return f"value of {fact.field!r} must be a string, a list of strings or null"
+    # The shop swaps items one for one, so a shorter or longer list is a bad
+    # reply, not a request the agent failed.
+    if fact.field == "item_ids" and (
+            not isinstance(value, list) or len(value) != len(view(record).get("item_ids", []))):
+        return "item_ids must list every item the order holds"
     return None
 
 

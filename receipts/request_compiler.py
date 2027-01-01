@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
+import re
 from typing import Any
 
 from receipts.compiler import CompileError
@@ -23,6 +24,20 @@ _APP_WORDS = frozenset({
     "cancelled", "exchange requested", "return requested", "pending",
     "no longer needed", "ordered by mistake", "",
 })
+
+# A customer says "New York"; the record holds "NY".
+_STATE_NAMES = dict(zip(
+    ("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV "
+     "NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY").split(),
+    ("alabama,alaska,arizona,arkansas,california,colorado,connecticut,delaware,"
+     "district of columbia,florida,georgia,hawaii,idaho,illinois,indiana,iowa,kansas,kentucky,"
+     "louisiana,maine,maryland,massachusetts,michigan,minnesota,mississippi,missouri,montana,"
+     "nebraska,nevada,new hampshire,new jersey,new mexico,new york,north carolina,"
+     "north dakota,ohio,oklahoma,oregon,pennsylvania,rhode island,south carolina,"
+     "south dakota,tennessee,texas,utah,vermont,virginia,washington,west virginia,"
+     "wisconsin,wyoming").split(","),
+    strict=True,
+))
 
 _SYSTEM = """You work out what a shop's records should look like after a conversation,
 from what the customer asked for and confirmed. You are not told what was done.
@@ -84,6 +99,11 @@ def _strings(value: Any) -> list[str]:
     return [value] if isinstance(value, str) else []
 
 
+def _was_said(words: str, said: str) -> bool:
+    """Whole words only: "ak" is not said by saying "make"."""
+    return re.search(rf"(?<!\w){re.escape(words)}(?!\w)", said) is not None
+
+
 def compile_request(
     conversation: list[dict[str, Any]],
     before: Snapshot,
@@ -119,7 +139,9 @@ def compile_request(
             raise CompileError(problem)
         for text in _strings(fact.value):
             plain = " ".join(text.split()).casefold()
-            if plain not in _APP_WORDS and text.casefold() not in known and plain not in said:
+            named = fact.field == "address.state" and _STATE_NAMES.get(text)
+            if not (plain in _APP_WORDS or text.casefold() in known or _was_said(plain, said)
+                    or (named and _was_said(named, said))):
                 raise CompileError(f"value {text!r} is not in the conversation or records")
         facts.append(fact)
     return CompiledRequest(facts, unclear, reply)
