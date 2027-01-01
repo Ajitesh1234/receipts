@@ -29,17 +29,28 @@ _MAX_CHARS = 50_000
 _SECRETS = frozenset({"NEBIUS_API_KEY", "TAVILY_API_KEY", "COMPOSIO_API_KEY"})
 
 
+def _summary(text: str) -> str:
+    """The verdict of one claim, or a count of each verdict for several."""
+    try:
+        data = json.loads(text)
+        claims = data.get("claims")
+        found = [c.get("verdict") for c in claims] if isinstance(claims, list) else []
+        if found and all(v in _VERDICTS for v in found):
+            return ", ".join(
+                f"{found.count(v)} {v}" for v in _VERDICTS if v in found)
+        verdict = data.get("verdict")
+    except (ValueError, AttributeError):
+        return "report"
+    return verdict if verdict in _VERDICTS else "report"
+
+
 def build_issue(text: str, now: datetime) -> tuple[str, str]:
     """A fixed title, and the receipt inside a code block.
 
     Receipts quote agents and web pages. In a code block their text cannot
     mention people, link anywhere or pose as part of the message.
     """
-    try:
-        verdict = json.loads(text).get("verdict")
-    except (ValueError, AttributeError):
-        verdict = None
-    kind = verdict if verdict in _VERDICTS else "report"
+    kind = _summary(text)
     title = f"Receipt: {kind} ({now.strftime('%Y-%m-%d %H:%M:%S')} UTC)"
     longest = max((len(run) for run in re.findall("`+", text)), default=0)
     fence = "`" * max(3, longest + 1)

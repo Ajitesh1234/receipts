@@ -108,6 +108,11 @@ def main(argv: list[str] | None = None) -> int:
         "--issue", action="append", default=[], metavar="TITLE",
         help="Claimed new issue (repeatable)",
     )
+    both.add_argument(
+        "--source", nargs=2, action="append", default=[], metavar=("URL", "QUOTE"),
+        help="Words the agent says a page states, checked through Tavily (repeatable)",
+    )
+    both.add_argument("--save", type=Path, help="Also write the receipt to this file")
 
     comp = subparsers.add_parser("compile", help="Read claims out of an agent report")
     comp.add_argument("--task", required=True, help="What the agent was asked to do")
@@ -193,7 +198,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "live-gmail":
         return run_live_gmail(args.to, args.subject)
     if args.command == "live":
-        return run_live(args.email, args.issue)
+        return run_live(args.email, args.issue, args.source, save=args.save)
     return 1
 
 

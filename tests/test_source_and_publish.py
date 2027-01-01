@@ -172,3 +172,13 @@ def test_the_checking_code_has_no_write_tool():
     users = {p.name for p in package.glob("*.py")
              if "receipts.publish" in p.read_text(encoding="utf-8")}
     assert users == {"__main__.py"}
+
+
+def test_a_receipt_with_several_claims_is_titled_by_its_verdicts():
+    text = json.dumps({"claims": [{"verdict": "verified"}, {"verdict": "contradicted"},
+                                  {"verdict": "verified"}]})
+    title, _ = build_issue(text, datetime(2027, 1, 1, tzinfo=timezone.utc))
+    assert title == "Receipt: 2 verified, 1 contradicted (2027-01-01 00:00:00 UTC)"
+    assert build_issue('{"claims": [{"verdict": "@everyone"}]}',
+                       datetime(2027, 1, 1, tzinfo=timezone.utc))[0].startswith(
+        "Receipt: report ")

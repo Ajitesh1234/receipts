@@ -94,7 +94,14 @@ When an agent says a page states something, this fetches the page through Tavily
 python -m receipts source --url https://example.com/page --quote "the words the agent attributes to it"
 ```
 
-`verified` means the words are in the extracted text, not that the page is right or means them. `contradicted` means they were not found in that text; extraction can miss parts of a page. Quotes under four words give `cannot_tell`. Needs `TAVILY_API_KEY` in `.env`. Not yet run against the live service.
+`verified` means the words are in the extracted text, not that the page is right or means them. `contradicted` means they were not found in that text; extraction can miss parts of a page. Quotes under four words give `cannot_tell`. Needs `TAVILY_API_KEY` in `.env`. Run against the live service on 1 January 2027: a true quote from a licence page came back `verified`, and the same quote with one word changed came back `contradicted`.
+
+### One receipt for everything
+```bash
+python -m receipts live --email alice@example.com "Q4 report" --issue "login bug" --source https://example.com/page "the words the agent attributes to it" --save receipt.json
+python -m receipts publish receipt.json
+```
+The email and issue claims are read through Composio before and after you act, the cited page is read through Tavily, and `publish` posts the receipt after you approve it.
 
 ## Posting a receipt (Composio)
 ```bash

@@ -126,14 +126,27 @@ def check_source(url: str, quote: str, page: str | None, problem: str = "") -> d
     return receipt
 
 
+def valid_url(url: str) -> bool:
+    parts = urlsplit(url)
+    return parts.scheme in ("http", "https") and bool(parts.netloc) and not parts.username
+
+
+def receipt_for(url: str, quote: str, key: str,
+                fetch: Callable[[str, str], str]) -> dict[str, Any]:
+    """Fetch the page and check the quote. A failed fetch is cannot_tell."""
+    try:
+        return check_source(url, quote, fetch(url, key))
+    except SourceError as exc:
+        return check_source(url, quote, None, str(exc))
+
+
 def run_source(
     url: str, quote: str, save: Path | None = None,
     out: Callable[[str], object] = print,
     fetch: Callable[[str, str], str] = extract,
     env: Mapping[str, str] | None = None,
 ) -> int:
-    parts = urlsplit(url)
-    if parts.scheme not in ("http", "https") or not parts.netloc or parts.username:
+    if not valid_url(url):
         out("--url must be a plain http or https address")
         return 2
     try:
@@ -141,10 +154,7 @@ def run_source(
     except ConfigError as exc:
         out(f"Could not start: {exc}")
         return 2
-    try:
-        receipt = check_source(url, quote, fetch(url, key))
-    except SourceError as exc:
-        receipt = check_source(url, quote, None, str(exc))
+    receipt = receipt_for(url, quote, key, fetch)
     text = json.dumps(receipt, indent=2)
     out(text)
     if save is not None:

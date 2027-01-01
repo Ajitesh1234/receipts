@@ -106,3 +106,59 @@ def test_one_app_failing_does_not_guess_or_hide_it():
     receipt = live(github_fails=True)
     assert verdicts(receipt) == ["verified", "cannot_tell"]
     assert receipt["not_checked"] == ["issues"]
+
+
+PAGE = ("Permission is hereby granted, free of charge, to any person obtaining a copy "
+        "of this software and associated documentation files, to deal in the Software "
+        "without restriction, including without limitation the rights to use and copy.")
+
+
+def cited(quote):
+    return ["https://x.test/licence", quote]
+
+
+def test_a_cited_page_joins_the_same_receipt(tmp_path):
+    mailbox, lines, saved = [], [], tmp_path / "receipt.json"
+
+    def act(_):
+        headers = [{"name": "To", "value": "a@x.com"}, {"name": "Subject", "value": "Q4 report"}]
+        mailbox.append({"messageId": "m1", "labelIds": ["SENT"], "payload": {"headers": headers}})
+
+    code = run_live(
+        [["a@x.com", "Q4 report"]],
+        sources=[cited("to any company obtaining a copy")],
+        save=saved, client=live_client(mailbox, [], False), wait=act, out=lines.append,
+        fetch=lambda url, key: PAGE, env={"TAVILY_API_KEY": "k"},
+    )
+    receipt = json.loads(saved.read_text(encoding="utf-8"))
+    assert code == 0 and verdicts(receipt) == ["verified", "contradicted"]
+    assert "any person obtaining" in receipt["claims"][1]["closest_text"]
+
+
+def test_cited_pages_alone_read_no_app():
+    lines = []
+
+    def never(_):
+        raise AssertionError("nothing to wait for")
+
+    assert run_live(sources=[cited("to any person obtaining a copy")], wait=never,
+                    out=lines.append, fetch=lambda url, key: PAGE,
+                    env={"TAVILY_API_KEY": "k"}) == 0
+    receipt = json.loads(lines[-1])
+    assert verdicts(receipt) == ["verified"]
+    assert "unclaimed_changes" not in receipt and "not_checked" not in receipt
+
+
+def test_a_missing_tavily_key_stops_before_anyone_acts(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+
+    def never(_):
+        raise AssertionError("must not ask the user to act")
+
+    lines = []
+    assert run_live([["a@x.com", "Q4"]], sources=[cited("one two three four")],
+                    client=live_client([], [], False), wait=never, out=lines.append,
+                    env={}) == 2
+    assert "TAVILY_API_KEY" in lines[-1]
+    assert run_live(sources=[["file:///etc/passwd", "one two three four"]],
+                    wait=never, out=lines.append, env={"TAVILY_API_KEY": "k"}) == 2
