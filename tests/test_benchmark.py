@@ -17,6 +17,7 @@ from receipts.model_client import (
     load_model_settings,
 )
 from receipts.preflight import preflight
+from receipts.readback import readback_verdict
 from receipts.report import against, bootstrap, markdown, rate, scores, wilson
 from receipts.tau2_data import load_products
 
@@ -168,6 +169,29 @@ def test_a_run_with_a_missing_reply_is_reported(tmp_path, monkeypatch, capsys):
     assert "runs scored by every system: 1 of 2" in capsys.readouterr().out
     assert main(command) == 0
     assert "runs scored by every system: 2 of 2" in capsys.readouterr().out
+
+
+def test_false_alarms_are_compared_run_by_run():
+    rows = [_row("receipts", "verified", True), _row("other", "contradicted", True),
+            _row("receipts", "contradicted", True, task="2", run="r2"),
+            _row("other", "contradicted", True, task="2", run="r2")]
+    [pair] = against(rows, state_ok=True, verdict="contradicted")
+    assert (pair["n"], pair["only_main"], pair["only_theirs"]) == (2, 0, 1)
+    assert pair["difference"] == 0.5
+    assert "False alarms against Receipts" in markdown(rows, {"split": "dev"}, None)
+
+
+def test_the_hybrid_asks_the_judge_only_when_read_back_sees_nothing(tmp_path):
+    products = load_products()
+    runs = select_runs("dev", products, 3)
+    inner = Counting()
+    decide = build_systems(["readback+judge"], products,
+                           _client(tmp_path, inner))["readback+judge"]
+    lost = [r for r in runs if readback_verdict(r, products) == "contradicted"]
+    rest = [r for r in runs if r not in lost]
+    assert lost and rest
+    assert {decide(r) for r in lost} == {"contradicted"} and inner.calls == 0
+    assert {decide(r) for r in rest} == {"verified"} and inner.calls > 0
 
 
 def test_unknown_system_is_refused():

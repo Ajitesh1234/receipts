@@ -6,7 +6,7 @@ from receipts import Snapshot
 from receipts.ceiling import answer_key_facts, ceiling
 from receipts.compiler import CompileError
 from receipts.model_client import FakeModelClient, ModelError
-from receipts.request_check import Fact, check_request
+from receipts.request_check import Fact, as_modification, check_request
 from receipts.request_compiler import build_request_messages, compile_request
 from receipts.request_eval import evaluate, receipts_system
 from receipts.tau2_data import load_products, load_runs
@@ -106,6 +106,43 @@ TALK = [{"role": "user", "text": "Cancel #W1, I no longer need it."},
         {"role": "assistant", "tool": "cancel_pending_order", "arguments": {"x": "SECRETCALL"}},
         {"role": "assistant", "text": "Done, AGENTWORDS."}]
 PRODUCTS = {"p1": {"name": "Lamp", "variants": {}}, "p2": {"name": "Unrelated", "variants": {}}}
+
+
+def _swap(old=("i1",), new=("i9",)):
+    return [_fact("status", "exchange requested"), _fact("exchange_items", list(old)),
+            _fact("exchange_new_items", list(new)),
+            _fact("exchange_payment_method_id", "card_1")]
+
+
+def _holding(item_id, **changes):
+    item = {"item_id": item_id, "product_id": "p1", "name": "Lamp", "price": 10.0,
+            "options": {}}
+    return _state(_order(items=[item], **changes))
+
+
+def test_an_exchange_asked_of_a_pending_order_means_changing_its_items():
+    paid = {**PAID, "payment_method_id": "card_1", "amount": 2.0}
+    done = _holding("i9", status="pending (item modified)", payment_history=[PAID, paid])
+    assert check_request(_swap(), BEFORE, done)["verdict"] == "verified"
+    assert check_request(_swap(), BEFORE, BEFORE)["verdict"] == "contradicted"
+    assert check_request(_swap(new=["i8"]), BEFORE, done)["verdict"] == "contradicted"
+
+
+@pytest.mark.parametrize(
+    "facts",
+    [
+        _swap(old=["i7"]),
+        _swap(new=["i9", "i8"]),
+        _swap(new=[9]),
+        _swap() + [_fact("exchange_items", ["i7"])],
+    ],
+)
+def test_an_exchange_that_does_not_add_up_is_left_as_it_was(facts):
+    assert as_modification(facts, BEFORE) == facts
+
+
+def test_a_delivered_order_is_still_exchanged():
+    assert as_modification(_swap(), _state(_order(status="delivered"))) == _swap()
 
 
 def _compiles(payload, **kwargs):

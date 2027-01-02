@@ -100,6 +100,46 @@ def fact_problem(fact: Fact, before: Snapshot) -> str | None:
     return None
 
 
+def as_modification(facts: Sequence[Fact], before: Snapshot) -> list[Fact]:
+    """An "exchange" asked of a pending order, rewritten as the change of items it is.
+
+    The shop exchanges delivered orders and modifies pending ones. A model that
+    uses the first word for the second has still named the items. Anything that
+    does not add up is left as it was.
+    """
+    out = list(facts)
+    orders = before.by_id("orders") if before.has_collection("orders") else {}
+    for record_id, order in orders.items():
+        if view(order).get("status") != "pending":
+            continue
+        mine = {f.field: f for f in out if (f.collection, f.record_id) == ("orders", record_id)}
+        old, new = mine.get("exchange_items"), mine.get("exchange_new_items")
+        if old is None or new is None:
+            continue
+        if not (isinstance(old.value, list) and isinstance(new.value, list)
+                and len(old.value) == len(new.value)
+                and all(isinstance(x, str) for x in old.value + new.value)):
+            continue
+        if len(mine) != sum((f.collection, f.record_id) == ("orders", record_id) for f in out):
+            continue                    # a field given twice is left to be refused
+        items = view(order).get(ITEM_FIELD, [])
+        try:
+            for item in old.value:
+                items.remove(item)
+        except ValueError:
+            continue
+        status = mine.get("status")
+        method = mine.get("exchange_payment_method_id")
+        drop = [old, new, method]
+        if status is not None and status.value == "exchange requested":
+            drop.append(status)
+        out = [f for f in out if all(f is not d for d in drop)]
+        out.append(Fact("orders", record_id, ITEM_FIELD, sorted(items + list(new.value))))
+        if method is not None:
+            out.append(Fact("orders", record_id, PAYMENT_FIELD, method.value))
+    return out
+
+
 def check_request(
     facts: Sequence[Fact] | None,
     before: Snapshot,
@@ -130,7 +170,7 @@ def check_request(
         return result("cannot_tell", "The request could not be turned into facts.")
 
     wanted: dict[tuple[str, str, str], Any] = {}
-    for fact in facts:
+    for fact in as_modification(facts, before):
         problem = fact_problem(fact, before)
         if problem:
             return result("cannot_tell", f"A fact cannot be compared: {problem}.")

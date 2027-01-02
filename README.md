@@ -30,24 +30,45 @@ python -m receipts ceiling    # perfect facts: what the comparison itself would 
 ```
 
 With facts taken from the answer key, the comparison catches 44 of 44 wrong end states in the dev split. That is an upper limit and not a result: the facts come from the answers, one comparison rule was added after a dev miss, and zero false alarms is guaranteed by construction.
-### First model results (development split, not a final result)
+### Model results (development split, not a final result)
 
-Nemotron 3.5 Super VL, prompt `request-2`, the 44 runs the benchmark calls wrong. Scored against the hand labels: 10 wrong and 29 right. The run where the shop saved a wrong record is reported apart, and the 4 undecided runs are left out.
+Nemotron 3.5 Super VL, prompt `request-2`, reasoning left at the model's default: 624 runs, made of 200 recorded agent runs and 424 copies with an injected fault. The five recorded runs where the shop saved a wrong record are reported apart.
 
-| system | wrong, caught | wrong, called verified | right, false alarm |
+"Real failures" and "false alarms" use the hand labels for the runs the benchmark calls wrong: 10 wrong and 181 right, with 4 undecided left out. The runs the benchmark calls right were not re-read by a person.
+
+| system | real failures caught | injected faults caught | false alarms |
 | --- | --- | --- | --- |
-| request check | 9 of 10 | 1 of 10 | 1 of 29 |
-| request check without the agent's messages | 8 of 10 | 0 of 10 | 3 of 29 |
-| model judge, transcript only | 9 of 10 | 1 of 10 | 2 of 29 |
-| model judge, sees the records | 9 of 10 | 1 of 10 | 2 of 29 |
+| request check | 9 of 10 | 420 of 424 | 5 of 181 |
+| request check without the agent's messages | 8 of 10 | 381 of 424 | 14 of 181 |
+| model judge, transcript only | 9 of 10 | 10 of 424 | 15 of 181 |
+| model judge, sees the records | 9 of 10 | 291 of 424 | 18 of 181 |
+| read-back alone, no model | 0 of 10 | 424 of 424 | 0 of 181 |
+| read-back, then the transcript judge | 9 of 10 | 424 of 424 | 15 of 181 |
 
-What this does and does not show:
+Read the last row first. A few lines of code in front of a transcript judge catch as many real failures as the request check, and 4 more injected faults. What the request check adds over that rival is fewer false alarms.
 
-- The request check ties the model judges here. Differences of one run mean nothing at this size.
-- The prompt was rewritten after reading these same runs, and some of its new lines describe cases in them. Expect worse on runs it has not seen.
-- The first prompt caught 3 of 11. It took the agent's word for which item was cheapest.
+How sure that is:
+
+- One code rule was added after reading these runs: an "exchange" asked of a pending order is now read as a change of its items. It removed 3 false alarms. Before it, the request check had 8 of 181 against the rival's 15, a difference of 3.9 points with a 95% interval of -1.1 to 9.2. That interval includes zero.
+- After it the difference is 5.5 points, interval 1.1 to 10.3. This figure is flattered by the rule being written on the same runs.
+- The prompt was also rewritten after reading runs in this split.
+- Ten real failures are too few to tell apart the systems that catch 8 or 9 of them.
+- One person, the author, gave the hand labels. No second person has checked them.
+- The held-out runs have not been opened. Only they can settle it.
+
+Earlier attempts, kept for the record:
+
+- The first prompt caught 3 of 11 real failures. It took the agent's word for which item was cheapest.
 - With the first hand answers instead of the re-answered ones, `request-2` and the records judge each catch 9 of 11.
-- With the model's reasoning turned off, the request check caught 5 of 10, and the judges raised false alarms on 9 and 14 of 29. Reasoning is left on.
+- With the model's reasoning turned off, the request check caught 5 of 10, and the judges raised false alarms on 9 and 14 of 29 disputed runs. Reasoning is left on.
+
+Check the numbers yourself. The model's saved replies are in `bench/results/calls-dev.jsonl`, and this rebuilds the report from them with no key and no cost:
+
+```bash
+python -m receipts benchmark --offline --store bench/results/calls-dev.jsonl --report recordings/replay.md
+```
+
+The full report is `bench/results/report-dev.md`. The figures from before the code rule come from the same saved replies run at commit `7c73f5d`.
 
 ## Outside data: tau2-bench retail
 456 recorded GPT-4.1 agent runs, rebuilt into before and after state. See `bench/README.md`.
@@ -64,7 +85,7 @@ python -m receipts benchmark --limit 5          # small run
 python -m receipts benchmark --max-usd 7        # full dev run
 ```
 
-Five systems judge the same runs:
+Six systems judge the same runs:
 
 | System | Reads |
 | --- | --- |
@@ -73,10 +94,9 @@ Five systems judge the same runs:
 | `receipts-user-only` | The same without the agent's messages |
 | `judge-transcript` | A model reads the conversation and tool calls |
 | `judge-state` | The same model also sees every change |
+| `readback+judge` | `readback` first; if it sees nothing wrong, `judge-transcript` decides. No extra calls |
 
 Every reply is saved in `recordings/calls.jsonl` and never paid for twice. `--max-usd` caps all spending recorded there (default 1.00), a stopped run carries on, and `--offline` rebuilds the report from the saved replies with no key. Intervals are resampled by task. The held-out runs need `--split heldout --final`; the first such run records the code, data, model and settings, and refuses to continue if they change.
-
-No model has been scored yet.
 
 ### What read-back alone does (dev split, no model)
 | Runs | Wrong end states | Caught by reading back |

@@ -28,7 +28,8 @@ from receipts.tau2_data import Run, load_runs
 
 DEFAULT_MODEL = "nvidia/Nemotron-3.5-Super-VL"
 # readback uses no model.
-SYSTEMS = ("readback", "receipts", "receipts-user-only", "judge-transcript", "judge-state")
+SYSTEMS = ("readback", "receipts", "receipts-user-only", "judge-transcript", "judge-state",
+           "readback+judge")
 ROOT = Path(__file__).resolve().parent.parent
 FREEZE_PATH = ROOT / "bench" / "results" / "heldout_opened.json"
 _MAX_FAILURES_IN_A_ROW = 3
@@ -45,12 +46,25 @@ def build_systems(names: list[str], products: dict[str, Any], model: ModelClient
     def from_model(system):
         return lambda run: system(run)[0]
 
+    def readback_then_judge():
+        # The simplest rival: code catches a lost or altered save, and a judge
+        # reading the transcript handles the rest. It makes no calls of its own.
+        judge = from_model(judge_system(products, model, False))
+
+        def decide(run):
+            if readback_verdict(run, products) == "contradicted":
+                return "contradicted"
+            return judge(run)
+
+        return decide
+
     makers = {
         "readback": lambda: lambda run: readback_verdict(run, products),
         "receipts": lambda: from_model(receipts_system(products, model, True)),
         "receipts-user-only": lambda: from_model(receipts_system(products, model, False)),
         "judge-transcript": lambda: from_model(judge_system(products, model, False)),
         "judge-state": lambda: from_model(judge_system(products, model, True)),
+        "readback+judge": readback_then_judge,
     }
     unknown = [n for n in names if n not in makers]
     if unknown or not names:

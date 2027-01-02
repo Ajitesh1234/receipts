@@ -99,13 +99,20 @@ def scores(rows: list[Row]) -> dict[str, Any]:
     return out
 
 
-def against(rows: list[Row], main: str = "receipts") -> list[dict[str, Any]]:
-    """On natural wrong end states: who said "verified" when the other did not."""
+def against(
+    rows: list[Row], main: str = "receipts", state_ok: bool = False,
+    verdict: str = "verified",
+) -> list[dict[str, Any]]:
+    """Each system beside `main` on the same natural runs.
+
+    By default: on wrong end states, who said "verified" when the other did not.
+    With state_ok=True and verdict="contradicted": the false alarms.
+    """
     rows = paired(rows)
     said: dict[str, dict[str, tuple[str, bool]]] = defaultdict(dict)
     for r in rows:
-        if r["set"] == "natural" and not r["state_ok"]:
-            said[r["system"]][r["run_id"]] = (r["task_id"], r["verdict"] == "verified")
+        if r["set"] == "natural" and r["state_ok"] == state_ok:
+            said[r["system"]][r["run_id"]] = (r["task_id"], r["verdict"] == verdict)
     out = []
     for system, theirs in said.items():
         mine = said.get(main)
@@ -239,6 +246,18 @@ def markdown(
              "its rate minus ours (95%)"],
             [[p["system"], str(p["only_main"]), str(p["only_theirs"]),
               f"{p['difference']:+.0%} ({p['low']:+.0%} to {p['high']:+.0%})"] for p in pairs])
+    for title, pairs in (("benchmark answer", against(clean, state_ok=True,
+                                                      verdict="contradicted")),
+                         ("hand labels", against(judged, state_ok=True,
+                                                 verdict="contradicted"))):
+        if not pairs:
+            continue
+        lines += [f"## False alarms against Receipts, on runs right by the {title}", ""]
+        lines += _table(
+            ["system", "only Receipts raised one", "only it raised one",
+             "its rate minus ours (95%)"],
+            [[p["system"], str(p["only_main"]), str(p["only_theirs"]),
+              f"{p['difference']:+.1%} ({p['low']:+.1%} to {p['high']:+.1%})"] for p in pairs])
     lines += [
         "## What these numbers do not show", "",
         "- The benchmark answer is tau2-bench's end-state check. Its simulated customers do not "
