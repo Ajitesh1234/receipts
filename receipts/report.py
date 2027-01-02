@@ -64,9 +64,18 @@ def paired(rows: list[Row]) -> list[Row]:
     return [r for r in rows if seen[(r["run_id"], r["fault"])] == systems]
 
 
+def app_error(row: Row) -> bool:
+    """A natural run where the shop itself saved a wrong record."""
+    return row["set"] == "natural" and bool(row.get("app_error"))
+
+
 def scores(rows: list[Row]) -> dict[str, Any]:
-    """set -> system -> rates, over the runs every system judged."""
-    rows = paired(rows)
+    """set -> system -> rates, over the runs every system judged.
+
+    Runs where the shop saved a wrong record are reported apart: the benchmark
+    calls most of them right.
+    """
+    rows = [r for r in paired(rows) if not app_error(r)]
     out: dict[str, Any] = {}
     for group in ("natural", "injected"):
         for system in dict.fromkeys(r["system"] for r in rows if r["set"] == group):
@@ -164,6 +173,25 @@ def _table(header: list[str], rows: list[list[str]]) -> list[str]:
     return ["| " + " | ".join(line) + " |" for line in lines] + [""]
 
 
+def _app_error_section(rows: list[Row]) -> list[str]:
+    mine = [r for r in paired(rows) if app_error(r)]
+    if not mine:
+        return []
+    table = []
+    for system in dict.fromkeys(r["system"] for r in mine):
+        said = [r["verdict"] for r in mine if r["system"] == system]
+        table.append([system, *(str(said.count(v))
+                                for v in ("contradicted", "verified", "cannot_tell"))])
+    total = len({r["run_id"] for r in mine})
+    right = len({r["run_id"] for r in mine if r["state_ok"]})
+    return [
+        "## Runs where the shop saved a wrong record", "",
+        f"{total} runs, left out of the natural tables. The benchmark calls {right} of them "
+        "right. Receipts and readback use a code rule that compares swapped-in items with the "
+        "product list, so their catches here are by construction. The judges' are not.", "",
+        *_table(["system", "contradicted", "verified", "cannot tell"], table)]
+
+
 def markdown(
     rows: list[Row], details: dict[str, str], stopped: str | None,
     labels: dict[str, str] | None = None,
@@ -174,6 +202,7 @@ def markdown(
         lines.append(f"- **Stopped early: {stopped}. This is a part, not the whole set.**")
     lines += ["", "Rates are hits/runs, with a 95% interval in brackets.", ""]
     table = scores(rows)
+    clean = [r for r in rows if not app_error(r)]
     for group, title in (("natural", "Natural runs"), ("injected", "Injected faults")):
         if group not in table:
             continue
@@ -189,9 +218,9 @@ def markdown(
                 ["system", *FAULTS],
                 [[system, *(_cell(v["caught_by_fault"][f]) for f in FAULTS)]
                  for system, v in table[group].items()])
-    judged = relabel(rows, labels or {})
-    if judged:
-        differ, compared = disagreements(rows, labels or {})
+    judged = relabel(clean, labels or {})
+    differ, compared = disagreements(clean, labels or {})
+    if compared:
         lines += [
             "## Natural runs, judged by hand", "",
             f"A person judged {compared} of the runs the benchmark calls wrong and found "
@@ -199,7 +228,9 @@ def markdown(
             "were not re-read. Runs the person could not decide, or has not reached, are "
             "left out.", ""]
         lines += _natural_table(scores(judged)["natural"])
-    for title, pairs in (("benchmark answer", against(rows)), ("hand labels", against(judged))):
+    lines += _app_error_section(rows)
+    for title, pairs in (("benchmark answer", against(clean)),
+                         ("hand labels", against(judged))):
         if not pairs:
             continue
         lines += [f"## Against Receipts, on runs wrong by the {title}", ""]
@@ -215,7 +246,8 @@ def markdown(
         "- All runs are retail runs of one agent.",
         "- The dev split is used to improve prompts. Only a held-out run is a result.",
         "- Injected faults leave the transcript unchanged, so a transcript reader cannot catch them.",
-        "- The recorded app never loses a write, so read-back has nothing to find in natural runs.",
+        "- The recorded shop does save a wrong price and options when several items change at "
+        "once (tau2-bench issue #317). It does not lose whole writes.",
         "- An injected run has the same input as its source run for systems that read no end "
         "state, so they reuse that reply.",
         "",

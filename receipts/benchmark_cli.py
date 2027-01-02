@@ -11,6 +11,7 @@ from receipts.benchmark import (
     open_heldout, run_benchmark, select_runs,
 )
 from receipts.call_store import CallStore, StoredModelClient
+from receipts.catalogue import wrong_lines
 from receipts.composio_client import ConfigError
 from receipts.judge import PROMPT_VERSION as JUDGE_PROMPT
 from receipts.labels import label_path, load_labels
@@ -25,6 +26,8 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--final", action="store_true", help="Required to open held-out runs")
     parser.add_argument("--limit", type=int, help="Only this many natural runs (and their faults)")
     parser.add_argument("--natural-only", action="store_true", help="Skip injected faults")
+    parser.add_argument("--disputed", action="store_true",
+                        help="Only the runs the benchmark calls wrong")
     parser.add_argument("--systems", default=",".join(SYSTEMS), help="Comma separated")
     parser.add_argument("--max-usd", type=float, default=1.0,
                         help="Cap on all spending recorded in the store (default 1.00)")
@@ -47,7 +50,8 @@ def _run(args: argparse.Namespace) -> int:
     heldout = args.split == "heldout"
     if heldout and not args.final:
         raise Refused("The held-out runs are for the one final run. Add --final when frozen.")
-    if heldout and (args.limit is not None or args.natural_only or set(names) != set(SYSTEMS)):
+    if heldout and (args.limit is not None or args.natural_only or args.disputed
+                    or set(names) != set(SYSTEMS)):
         raise Refused("The final run takes every system and every run.")
     if heldout and args.offline and not FREEZE_PATH.is_file():
         raise Refused("The held-out runs have not been opened, so there is nothing to replay.")
@@ -71,7 +75,8 @@ def _run(args: argparse.Namespace) -> int:
         model, settings = inner.model, inner.settings
 
     products = load_products()
-    runs = select_runs(args.split, products, args.limit, not args.natural_only)
+    runs = select_runs(
+        args.split, products, args.limit, not args.natural_only, args.disputed)
     calls, usd = estimate(runs, names, products, store, model, settings)
     natural = sum(r.fault is None for r in runs)
     print(f"{natural} natural runs, {len(runs) - natural} with injected faults")
@@ -92,6 +97,10 @@ def _run(args: argparse.Namespace) -> int:
         print(f"Nothing was scored: {stopped}")
         return 1
 
+    broken = {(r.run_id, r.fault) for r in runs
+              if wrong_lines(r.before, r.after, products)}
+    for row in rows:
+        row["app_error"] = (row["run_id"], row["fault"]) in broken
     whole = {(r["run_id"], r["fault"]) for r in paired(rows) if r["system"] == names[0]}
     missing = len(runs) - len(whole)
     details = {

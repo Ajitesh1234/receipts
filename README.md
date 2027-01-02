@@ -63,7 +63,7 @@ No model has been scored yet.
 ### What read-back alone does (dev split, no model)
 | Runs | Wrong end states | Caught by reading back |
 | --- | --- | --- |
-| Recorded, benchmark's answer | 44 | 0 (41 called verified, 3 cannot tell) |
+| Recorded, benchmark's answer | 44 | 1, by the product-list rule below (40 called verified, 3 cannot tell) |
 | Recorded, judged by hand | 11 | 0 (10 called verified, 1 cannot tell) |
 | With an injected fault | 424 | 424 |
 
@@ -71,6 +71,9 @@ A lost or altered save can be caught with no model at all, so Receipts claims no
 
 ### The benchmark's answers are not always right
 Its answer is what the scripted customer was told to want, and the simulated customer does not always say that. So a person settles each run the benchmark calls wrong: what happened and what the script expected are shown as A and B, without saying which is which.
+
+### A bug in the benchmark's shop
+When several items are changed at once, tau2-bench's `modify_pending_order_items` saves the price and options of the last new item on all of them. We did not find it first: see [issue #317](https://github.com/sierra-research/tau2-bench/issues/317) and [pull request #862](https://github.com/sierra-research/tau2-bench/pull/862). The benchmark builds its answer with the same code, so it passes such runs. We hit it when our model judge reported a Desk Lamp with T-shirt options while the request check said `verified`, because it compared item ids only. It now also compares each swapped-in item with the product list, with no model. In the 200 dev runs this finds 5 corrupted records, 4 of them in runs the benchmark passes. The benchmark report lists them apart. One of them is among the runs judged by hand as "the customer got what they asked for": the right items, saved with wrong details.
 
 On the dev split one person, the author, judged all 44: in 30 the customer got what they asked for, 11 were wrong and 3 could not be decided. That is one labeller and no second check yet.
 

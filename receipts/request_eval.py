@@ -26,7 +26,8 @@ def receipts_system(
     def decide(run: Run) -> tuple[str, ModelReply]:
         request = compile_request(
             run.conversation, run.before, products, model, include_agent)
-        receipt = check_request(request.facts, run.before, run.after, request.unclear)
+        receipt = check_request(
+            request.facts, run.before, run.after, request.unclear, products)
         return receipt["verdict"], request.reply
 
     return decide

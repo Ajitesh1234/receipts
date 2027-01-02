@@ -46,7 +46,7 @@ def build_systems(names: list[str], products: dict[str, Any], model: ModelClient
         return lambda run: system(run)[0]
 
     makers = {
-        "readback": lambda: readback_verdict,
+        "readback": lambda: lambda run: readback_verdict(run, products),
         "receipts": lambda: from_model(receipts_system(products, model, True)),
         "receipts-user-only": lambda: from_model(receipts_system(products, model, False)),
         "judge-transcript": lambda: from_model(judge_system(products, model, False)),
@@ -59,11 +59,18 @@ def build_systems(names: list[str], products: dict[str, Any], model: ModelClient
 
 
 def select_runs(
-    split: str, products: dict[str, Any], limit: int | None = None, injected: bool = True
+    split: str, products: dict[str, Any], limit: int | None = None, injected: bool = True,
+    disputed: bool = False,
 ) -> list[Run]:
-    """Natural runs in a fixed mixed order, then the faults made from them."""
+    """Natural runs in a fixed mixed order, then the faults made from them.
+
+    `disputed` keeps only the runs the benchmark calls wrong: the ones a person
+    labelled, where the systems differ most.
+    """
     natural = sorted(load_runs(split=split),
                      key=lambda r: hashlib.sha256(r.run_id.encode()).hexdigest())
+    if disputed:
+        natural, injected = [r for r in natural if not r.truth.state_ok], False
     if limit is not None:
         natural = natural[:max(limit, 0)]
     return natural + (injected_runs(natural, products) if injected else [])

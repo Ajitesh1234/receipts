@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Sequence
 
+from receipts.catalogue import wrong_lines
 from receipts.snapshot import COLLECTION_FIELDS, Snapshot
 
 # The app works these out itself, so no user asks for them. Changes are still
@@ -101,20 +102,29 @@ def check_request(
     before: Snapshot,
     after: Snapshot,
     unclear: Sequence[str] = (),
+    products: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Compare what changed with what should have. Facts of None means unknown."""
+    """Compare what changed with what should have. Facts of None means unknown.
+
+    With a product list, a swapped-in item saved with the wrong price or options
+    is contradicted whatever was asked.
+    """
 
     def result(verdict: str, reason: str, **extra: Any) -> dict[str, Any]:
         return {"verdict": verdict, "observation": reason, "not_met": [], "unexpected": [],
-                "side_effects": [], "unclear": list(unclear),
+                "side_effects": [], "wrong_records": [], "unclear": list(unclear),
                 "facts": [f.to_dict() for f in facts or ()], **extra}
 
-    if facts is None:
-        return result("cannot_tell", "The request could not be turned into facts.")
     collections = sorted(before.collections.keys() | after.collections.keys())
     for name in collections:
         if not (before.has_collection(name) and after.has_collection(name)):
             return result("cannot_tell", f"Collection {name!r} was read only once.")
+    wrong = wrong_lines(before, after, products) if products else []
+    if wrong:
+        return result("contradicted", "A saved record disagrees with the product list.",
+                      wrong_records=wrong)
+    if facts is None:
+        return result("cannot_tell", "The request could not be turned into facts.")
 
     wanted: dict[tuple[str, str, str], Any] = {}
     for fact in facts:

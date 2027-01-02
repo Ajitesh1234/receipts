@@ -69,5 +69,6 @@ def readback_facts(run: Run) -> list[Fact] | None:
     return [Fact(c, r, f, v) for (c, r, f), v in wanted.items()]
 
 
-def readback_verdict(run: Run) -> str:
-    return check_request(readback_facts(run), run.before, run.after)["verdict"]
+def readback_verdict(run: Run, products: dict[str, Any] | None = None) -> str:
+    return check_request(
+        readback_facts(run), run.before, run.after, products=products)["verdict"]
