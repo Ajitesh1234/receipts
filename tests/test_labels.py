@@ -45,6 +45,21 @@ def test_choices_map_to_labels_whichever_side_they_are_on(tmp_path):
     assert any("RUN 5 of 44" in str(line) for line in lines)
 
 
+def test_redo_asks_one_task_again_and_the_new_answer_wins(tmp_path):
+    runs = load_runs(split="dev")
+    first = queue(runs)[0]
+    same_task = [r for r in queue(runs) if r.task_id == first.task_id]
+    path = tmp_path / "dev.jsonl"
+    run_label("dev", ask=lambda p: "u", out=lambda line: None, path=path, redo={str(first.task_id)})
+    asked = []
+    run_label("dev", ask=lambda p: asked.append(p) or "n", out=lambda line: None,
+              path=path, redo={str(first.task_id)})
+    assert len(asked) == len(same_task)
+    assert load_labels(path) == {r.run_id: "wrong" for r in same_task}
+    assert run_label("dev", ask=lambda p: "q", out=lambda line: None, path=path,
+                     redo={"no-such-task"}) == 2
+
+
 def test_answers_from_the_earlier_tool_are_ignored(tmp_path):
     path = tmp_path / "dev.jsonl"
     path.write_text('{"run_id": "x", "label": "right", "note": ""}\nhalf a li')

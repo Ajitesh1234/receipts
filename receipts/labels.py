@@ -215,7 +215,9 @@ def run_label(
     out: Callable[[str], object] = print,
     path: Path | None = None,
     runs: list[Run] | None = None,
+    redo: set[str] | None = None,
 ) -> int:
+    """`redo` asks again for every run of those tasks; the new answer replaces the old."""
     if split == "heldout" and not FREEZE_PATH.is_file():
         out("The held-out runs are still closed. Label them after the final benchmark has started.")
         return 2
@@ -223,6 +225,13 @@ def run_label(
     products = load_products()
     todo = queue(load_runs(split=split) if runs is None else runs)
     done = load_labels(path)
+    if redo is not None:
+        unknown = sorted(redo - {str(r.task_id) for r in todo})
+        if unknown:
+            out(f"No such task among these runs: {', '.join(unknown)}")
+            return 2
+        todo = [r for r in todo if str(r.task_id) in redo]
+        done = {}
     left = [r for r in todo if r.run_id not in done]
     out(f"{len(todo) - len(left)} of {len(todo)} done. Only the customer's messages are shown; "
         "type m if a \"yes\" needs the question before it. Do not ask an AI.")
@@ -243,5 +252,6 @@ def run_label(
         if answer == "q":
             break
         record(path, run.run_id, answer)
-    out(f"{len(load_labels(path))} of {len(todo)} done. Saved in {path}")
+    saved = load_labels(path)
+    out(f"{sum(r.run_id in saved for r in todo)} of {len(todo)} done. Saved in {path}")
     return 0

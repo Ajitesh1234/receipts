@@ -50,6 +50,9 @@ def view(record: dict[str, Any]) -> dict[str, Any]:
 def _normal(field: str, value: Any) -> Any:
     if isinstance(value, list) and all(isinstance(x, str) for x in value):
         return sorted(value)
+    # No second address line is written "" by the shop and null by a model.
+    if field == "address.address2" and value is None:
+        return ""
     # "pending (item modified)" is still pending; the items show the change.
     if field == "status" and value == "pending (item modified)":
         return "pending"
@@ -171,7 +174,9 @@ def check_request(
     )
 
     lists = {"not_met": not_met, "unexpected": unexpected, "side_effects": side_effects}
-    if unclear:
+    # Something unclear elsewhere does not undo a stated change that is missing.
+    # It can explain an extra change, so those alone stay undecided.
+    if unclear and not not_met:
         return result("cannot_tell", "Part of the request was unclear.", **lists)
     if not_met or unexpected:
         return result("contradicted", "The changes differ from the expected facts.", **lists)

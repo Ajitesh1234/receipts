@@ -150,6 +150,7 @@ def main(argv: list[str] | None = None) -> int:
     lab.add_argument("--who", help="A second person's name; their answers are kept apart")
     lab.add_argument("--answers", help="Letters a second person got from docs/label.html")
     lab.add_argument("--agreement", action="store_true", help="Compare people's answers")
+    lab.add_argument("--redo", help="Ask again for every run of these tasks, e.g. 3,7")
 
     subparsers.add_parser("web", help="Rebuild the data of the demo page")
 
@@ -166,7 +167,8 @@ def main(argv: list[str] | None = None) -> int:
                 parser.error("--answers needs --who NAME")
             return import_answers(args.answers, args.split, args.who)
         path = None if args.who is None else label_path(args.split, args.who)
-        return run_label(args.split, path=path)
+        redo = None if args.redo is None else {t.strip() for t in args.redo.split(",") if t.strip()}
+        return run_label(args.split, path=path, redo=redo)
     if args.command == "source":
         return run_source(args.url, args.quote, args.save)
     if args.command == "publish":

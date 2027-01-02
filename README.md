@@ -29,7 +29,8 @@ A claim check asks whether the agent did what it says. That is not enough: an ag
 python -m receipts ceiling    # perfect facts: what the comparison itself would miss
 ```
 
-With facts taken from the answer key, the comparison catches 44 of 44 wrong end states in the dev split. That is an upper limit and not a result: the facts come from the answers, one comparison rule was added after a dev miss, and zero false alarms is guaranteed by construction. No model has read a request yet.
+With facts taken from the answer key, the comparison catches 44 of 44 wrong end states in the dev split. That is an upper limit and not a result: the facts come from the answers, one comparison rule was added after a dev miss, and zero false alarms is guaranteed by construction.
+The first model run (prompt `request-1`, the 44 disputed dev runs) caught 3 of the 11 hand-labelled failures, called 3 `verified` and could not tell on 5. A model judge that sees the records caught 9. Some of the hand answers disagree between repeats of the same task and are being re-checked, there is one labeller, and this is the development split, so it is not a result. Two comparison rules and the prompt were then changed from what that run showed; those changes have not been measured.
 
 ## Outside data: tau2-bench retail
 456 recorded GPT-4.1 agent runs, rebuilt into before and after state. See `bench/README.md`.

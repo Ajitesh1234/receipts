@@ -158,7 +158,7 @@ def fingerprint(root: Path = ROOT) -> str:
     for path in files:
         digest.update(path.name.encode())
         data = path.read_bytes()
-        if path.suffix in (".py", ".json"):
+        if path.suffix != ".gz":
             data = data.replace(b"\r\n", b"\n")    # Windows checkouts
         digest.update(hashlib.sha256(data).digest())
     return digest.hexdigest()

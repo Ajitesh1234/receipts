@@ -221,6 +221,13 @@ def test_heldout_is_locked_to_the_code_that_opened_it(tmp_path):
     before = fingerprint(root)
     (root / "receipts" / "a.py").write_bytes(b"x = 1\r\n")
     assert fingerprint(root) == before               # Windows line endings
+    licence = root / "bench" / "data" / "LICENSE-tau2"
+    licence.parent.mkdir(parents=True, exist_ok=True)
+    licence.write_bytes(b"MIT\n")
+    with_licence = fingerprint(root)
+    licence.write_bytes(b"MIT\r\n")
+    assert fingerprint(root) == with_licence         # also for files with no suffix
+    licence.unlink()
     (root / "receipts" / "a.py").write_bytes(b"x = 2\n")
     with pytest.raises(Refused, match="fingerprint"):
         open_heldout("m", SETTINGS, marker, root)

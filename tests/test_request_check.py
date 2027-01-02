@@ -89,6 +89,19 @@ def test_unclear_request_gives_cannot_tell_but_still_shows_differences():
     assert receipt["verdict"] == "cannot_tell" and receipt["unexpected"]
 
 
+def test_a_missing_change_is_contradicted_even_if_something_else_is_unclear():
+    receipt = check_request([_fact("address.city", "Delhi")], BEFORE, BEFORE,
+                            unclear=["which payment method?"])
+    assert receipt["verdict"] == "contradicted" and receipt["unclear"]
+
+
+def test_no_second_address_line_is_the_same_as_an_empty_one():
+    before = _state(_order(**{"address.address2": "Apt 1"}))
+    after = _state(_order(**{"address.address2": ""}))
+    assert check_request([_fact("address.address2", None)], before, after)[
+        "verdict"] == "verified"
+
+
 TALK = [{"role": "user", "text": "Cancel #W1, I no longer need it."},
         {"role": "assistant", "tool": "cancel_pending_order", "arguments": {"x": "SECRETCALL"}},
         {"role": "assistant", "text": "Done, AGENTWORDS."}]
