@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from typing import Any, Callable
 
+from receipts.catalogue import wrong_lines
 from receipts.compiler import CompileError
 from receipts.judge import JudgeError
 from receipts.model_client import ModelClient, ModelCutOff, ModelError, ModelReply
@@ -24,8 +25,16 @@ def receipts_system(
     products: dict[str, Any], model: ModelClient, include_agent: bool = True
 ) -> System:
     def decide(run: Run) -> tuple[str, ModelReply]:
-        request = compile_request(
-            run.conversation, run.before, products, model, include_agent)
+        try:
+            request = compile_request(
+                run.conversation, run.before, products, model, include_agent)
+        except (CompileError, ModelCutOff) as exc:
+            # The product-list rule needs no model, so a lost reply must not hide it.
+            if not wrong_lines(run.before, run.after, products):
+                raise
+            return "contradicted", ModelReply(
+                "", "", getattr(exc, "prompt_tokens", None),
+                getattr(exc, "completion_tokens", None))
         receipt = check_request(
             request.facts, run.before, run.after, request.unclear, products)
         return receipt["verdict"], request.reply

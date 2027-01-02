@@ -1,9 +1,13 @@
 import hashlib
 
+import pytest
+
 from receipts.benchmark import select_runs
 from receipts.catalogue import wrong_lines
+from receipts.model_client import FakeModelClient, ModelCutOff
 from receipts.readback import readback_verdict
 from receipts.report import markdown, scores
+from receipts.request_eval import receipts_system
 from receipts.tau2_data import load_products, load_runs
 
 PRODUCTS = load_products()
@@ -43,3 +47,14 @@ def test_disputed_keeps_only_runs_the_benchmark_calls_wrong():
     runs = select_runs("dev", PRODUCTS, disputed=True)
     assert len(runs) == 44
     assert all(not r.truth.state_ok and r.fault is None for r in runs)
+
+
+def test_a_cut_off_reply_does_not_hide_a_wrong_record():
+    def cut(messages):
+        raise ModelCutOff("Reply was cut off at max_tokens")
+
+    decide = receipts_system(PRODUCTS, FakeModelClient(cut))
+    assert decide(corrupted()[0])[0] == "contradicted"
+    clean = next(r for r in load_runs(split="dev") if not wrong_lines(r.before, r.after, PRODUCTS))
+    with pytest.raises(ModelCutOff):
+        decide(clean)

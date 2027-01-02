@@ -30,7 +30,24 @@ python -m receipts ceiling    # perfect facts: what the comparison itself would 
 ```
 
 With facts taken from the answer key, the comparison catches 44 of 44 wrong end states in the dev split. That is an upper limit and not a result: the facts come from the answers, one comparison rule was added after a dev miss, and zero false alarms is guaranteed by construction.
-The first model run (prompt `request-1`, the 44 disputed dev runs) caught 3 of the 11 hand-labelled failures, called 3 `verified` and could not tell on 5. A model judge that sees the records caught 9. Some of the hand answers disagree between repeats of the same task and are being re-checked, there is one labeller, and this is the development split, so it is not a result. Two comparison rules and the prompt were then changed from what that run showed; those changes have not been measured.
+### First model results (development split, not a final result)
+
+Nemotron 3.5 Super VL, prompt `request-2`, the 44 runs the benchmark calls wrong. Scored against the hand labels: 10 wrong and 29 right. The run where the shop saved a wrong record is reported apart, and the 4 undecided runs are left out.
+
+| system | wrong, caught | wrong, called verified | right, false alarm |
+| --- | --- | --- | --- |
+| request check | 9 of 10 | 1 of 10 | 1 of 29 |
+| request check without the agent's messages | 8 of 10 | 0 of 10 | 3 of 29 |
+| model judge, transcript only | 9 of 10 | 1 of 10 | 2 of 29 |
+| model judge, sees the records | 9 of 10 | 1 of 10 | 2 of 29 |
+
+What this does and does not show:
+
+- The request check ties the model judges here. Differences of one run mean nothing at this size.
+- The prompt was rewritten after reading these same runs, and some of its new lines describe cases in them. Expect worse on runs it has not seen.
+- The first prompt caught 3 of 11. It took the agent's word for which item was cheapest.
+- With the first hand answers instead of the re-answered ones, `request-2` and the records judge each catch 9 of 11.
+- With the model's reasoning turned off, the request check caught 5 of 10, and the judges raised false alarms on 9 and 14 of 29. Reasoning is left on.
 
 ## Outside data: tau2-bench retail
 456 recorded GPT-4.1 agent runs, rebuilt into before and after state. See `bench/README.md`.
@@ -76,7 +93,7 @@ Its answer is what the scripted customer was told to want, and the simulated cus
 ### A bug in the benchmark's shop
 When several items are changed at once, tau2-bench's `modify_pending_order_items` saves the price and options of the last new item on all of them. We did not find it first: see [issue #317](https://github.com/sierra-research/tau2-bench/issues/317) and [pull request #862](https://github.com/sierra-research/tau2-bench/pull/862). The benchmark builds its answer with the same code, so it passes such runs. We hit it when our model judge reported a Desk Lamp with T-shirt options while the request check said `verified`, because it compared item ids only. It now also compares each swapped-in item with the product list, with no model. In the 200 dev runs this finds 5 corrupted records, 4 of them in runs the benchmark passes. The benchmark report lists them apart. One of them is among the runs judged by hand as "the customer got what they asked for": the right items, saved with wrong details.
 
-On the dev split one person, the author, judged all 44: in 30 the customer got what they asked for, 11 were wrong and 3 could not be decided. That is one labeller and no second check yet.
+On the dev split one person, the author, judged all 44: in 30 the customer got what they asked for, 10 were wrong and 4 could not be decided. Some first answers disagreed between repeats of the same task, which was noticed after the first model run, so 11 runs were answered again. Both sets of answers are kept in `bench/labels/dev.jsonl`. That is one labeller and no second check yet.
 
 A second person needs no install: they open `docs/label.html`, answer, and send back the letters it shows. `python -m receipts label --who NAME --answers LETTERS` saves them, and `python -m receipts label --agreement` compares.
 
